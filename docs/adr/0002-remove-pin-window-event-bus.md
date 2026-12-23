@@ -1,4 +1,4 @@
-# ADR 0002 — Remove the PIN window-event bus via explicit props, not a Context
+# ADR 0002 , Remove the PIN window-event bus via explicit props, not a Context
 
 - Status: Accepted
 - Date: 2026-07-20
@@ -9,8 +9,8 @@
 `App.jsx` used two payload-less `window` `Event` signals as an ad-hoc bus so the
 Settings modal could ask the root App to open the PIN flows:
 
-- `ember-show-pin-setup` — dispatched from `Settings.jsx`, heard in `App.jsx` → `setShowPinSetup(true)`
-- `ember-show-pin-change` — dispatched from `Settings.jsx`, heard in `App.jsx` → `setShowPinChange(true)`
+- `ember-show-pin-setup` , dispatched from `Settings.jsx`, heard in `App.jsx` → `setShowPinSetup(true)`
+- `ember-show-pin-change` , dispatched from `Settings.jsx`, heard in `App.jsx` → `setShowPinChange(true)`
 
 Issue #22's written acceptance said to "replace the window-event bus with
 **context callbacks**" and named a `SettingsContext`. That text was written before
@@ -22,15 +22,15 @@ prop-drilling: a callback prop from App lands exactly where the event fired.
 
 ## Decision
 
-Replace the two signals with two explicit callback props on `Settings` —
-`onRequestPinSetup` and `onRequestPinChange` — wired in App to the existing
+Replace the two signals with two explicit callback props on `Settings` ,
+`onRequestPinSetup` and `onRequestPinChange` , wired in App to the existing
 `setShowPinSetup` / `setShowPinChange` state setters. **No Context is introduced
 in this stage.**
 
 ## Rationale
 
 Stage 1 (ADR-less, but recorded in PR #34) established the governing principle:
-gather genuine god-object prop-drilling into a Context, but do **not** over-split —
+gather genuine god-object prop-drilling into a Context, but do **not** over-split ,
 one-level parent→child composition (e.g. `StylePackPicker`'s prop slice) is
 legitimate and was deliberately left on props.
 
@@ -54,9 +54,9 @@ state machine), where it earns its keep.
 
 ## Alternatives considered
 
-- **`SettingsContext` for the two callbacks** — rejected as the over-split above.
+- **`SettingsContext` for the two callbacks** , rejected as the over-split above.
 - **Cohesive `SettingsActionsContext`** gathering all ~6 Settings→App action
   callbacks (`onOpenBugReport`, `onOpenUpdates`, `onOpenAbout`, `onModelChange`, plus
-  the two PIN callbacks) — defensible and mirrors AppearanceContext, but larger than
+  the two PIN callbacks) , defensible and mirrors AppearanceContext, but larger than
   Stage 2's scope and not required to remove the bus. Left as a candidate for a
   future stage.
