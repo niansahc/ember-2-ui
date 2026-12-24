@@ -1,4 +1,4 @@
-/* ── InputBar — message composer at the bottom of the chat view ── */
+/* ── InputBar: message composer at the bottom of the chat view ── */
 
 /* ── Container ── */
 .input-bar {
@@ -6,7 +6,7 @@
   background: var(--bg-primary);
 }
 
-/* ── File chips — thumbnail previews of attached files ── */
+/* ── File chips: thumbnail previews of attached files ── */
 .input-files {
   display: flex;
   flex-wrap: wrap;
@@ -57,7 +57,7 @@
   color: var(--text-muted);
 }
 
-/* Dashed border for document chips — visual cue that these go to vault, not inline */
+/* Dashed border for document chips, visual cue that these go to vault, not inline */
 .input-file-chip-document {
   border-color: var(--accent);
   border-style: dashed;
@@ -74,7 +74,7 @@
   color: var(--error);
 }
 
-/* ── Compose row — attach button, textarea, send/stop ── */
+/* ── Compose row: attach button, textarea, send/stop ── */
 .input-row {
   display: flex;
   align-items: flex-end;
@@ -98,7 +98,7 @@
   background: var(--accent-dim);
 }
 
-/* ── Textarea — auto-grows via field-sizing: content ── */
+/* ── Textarea: auto-grows via field-sizing: content ── */
 .input-textarea {
   flex: 1;
   resize: none;
@@ -112,7 +112,7 @@
   font-size: 0.95rem;
   line-height: 1.5;
   overflow-y: auto;
-  field-sizing: content;            /* CSS auto-grow — non-standard but supported in Chromium */
+  field-sizing: content;            /* CSS auto-grow, non-standard but supported in Chromium */
 }
 
 .input-textarea::placeholder {
@@ -144,7 +144,7 @@
   box-shadow: 0 0 12px rgba(255, 140, 0, 0.2);
 }
 
-/* Stop state — red to signal "click to cancel" */
+/* Stop state, red to signal "click to cancel" */
 .input-stop {
   background: var(--error);
 }

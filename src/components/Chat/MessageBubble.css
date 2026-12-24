@@ -1,4 +1,4 @@
-/* ── MessageBubble — individual chat messages (user + assistant) ── */
+/* ── MessageBubble: individual chat messages (user + assistant) ── */
 
 .bubble-row {
   display: flex;
@@ -81,7 +81,7 @@
 
 /* ── Web search transparency indicator ─────────────────────────── */
 
-/* ── Unified source label — "Source: Vault / Web Search / LLM" ── */
+/* ── Unified source label: "Source: Vault / Web Search / LLM" ── */
 
 .bubble-source-label {
   padding: 0.15rem 0.25rem;
@@ -98,7 +98,7 @@
   font-style: italic;
 }
 
-/* Legacy web search class — kept for streaming-signals tests that
+/* Legacy web search class, kept for streaming-signals tests that
    inject .bubble-web-search DOM directly. Safe to remove once those
    tests are updated to use the unified source label. */
 .bubble-web-search {
@@ -145,7 +145,7 @@
   text-decoration: none;
 }
 
-/* Legacy vault indicator class — replaced by unified source label.
+/* Legacy vault indicator class, replaced by unified source label.
    Kept for vault-citations tests that inject DOM directly. */
 .bubble-vault-used {
   display: flex;
@@ -157,7 +157,7 @@
   opacity: 0.8;
 }
 
-/* Vault source lines — e.g. "Based on a conversation from March 15" */
+/* Vault source lines: e.g. "Based on a conversation from March 15" */
 .bubble-vault-sources {
   padding: 0.2rem 0.25rem 0;
   font-size: 0.68rem;

@@ -1,4 +1,4 @@
-/* ── Chat — message list, typing indicator, scroll-to-bottom fab ── */
+/* ── Chat: message list, typing indicator, scroll-to-bottom fab ── */
 
 .chat {
   display: flex;
@@ -114,13 +114,13 @@
    that pass takes a moment, and the default three-bounce indicator
    reads the same as a brief network pause. The breathing dot uses a
    slower beat (2.4s vs typing-bounce's 1.4s) and a single shape
-   instead of three to telegraph a different mode of waiting — Ember
+   instead of three to telegraph a different mode of waiting: Ember
    thinking, not Ember mid-token. The cadence carries the meaning;
    the label next to it just confirms.
 
    The shape footprint matches .typing-dot (8px, var(--text-secondary)
    rather than --text-muted because there is only one of them and it
-   needs to read as present, not faded). Theme-safe — the pulse uses
+   needs to read as present, not faded). Theme-safe. The pulse uses
    only opacity + a small scale so we don't have to compose rgba()
    from CSS-var-defined hex colors across all six themes. */
 

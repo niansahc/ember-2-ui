@@ -3,7 +3,7 @@
 
    File-drawer energy for your private AI. Mono display + body,
    bracketed [labels], § category marks, dashed dividers, cursor-
-   blink focus accents. Color-agnostic — every accent references
+   blink focus accents. Color-agnostic, every accent references
    theme color tokens so Hacker composes with any color theme.
    ════════════════════════════════════════════════════════════════ */
 
@@ -98,7 +98,7 @@
   color: var(--accent);
 }
 
-/* ── Lodestone entries: dashed left rule — file-drawer divider ── */
+/* ── Lodestone entries: dashed left rule, file-drawer divider ── */
 [data-style-pack="hacker"] .lodestone-entry {
   border-left: 2px solid var(--accent);
   border-radius: 0;

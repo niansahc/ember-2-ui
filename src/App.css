@@ -1,8 +1,8 @@
-/* ── App — root layout, header, feature icons, per-conversation toggles ── */
+/* ── App: root layout, header, feature icons, per-conversation toggles ── */
 
 .app-layout {
   display: flex;
-  /* 100vh then 100dvh: progressive enhancement — dvh accounts for mobile
+  /* 100vh then 100dvh: progressive enhancement; dvh accounts for mobile
      browser chrome (address bar), vh doesn't. Both lines are intentional. */
   height: 100vh;
   height: 100dvh;
@@ -225,7 +225,7 @@
    actions into the overflow menu. Desktop layout is unchanged.          */
 
 @media (max-width: 600px) {
-  /* Low-priority status — recoverable via gear / sidebar / Settings. */
+  /* Low-priority status, recoverable via gear / sidebar / Settings. */
   .dev-vault-header-badge,
   .app-model-indicator,
   .app-header-title-group .app-feature-icon {
@@ -304,7 +304,7 @@
 }
 
 .app-overflow-item:focus-visible {
-  /* WCAG 2.4.7 — never strip focus indicator without a visible replacement.
+  /* WCAG 2.4.7: never strip focus indicator without a visible replacement.
      Use inset shadow so the ring sits inside the menu's rounded border. */
   background: var(--bg-surface-hover);
   color: var(--text-primary);

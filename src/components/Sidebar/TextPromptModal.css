@@ -1,4 +1,4 @@
-/* ── TextPromptModal — in-app replacement for window.prompt() ── */
+/* ── TextPromptModal: in-app replacement for window.prompt() ── */
 
 .text-prompt-overlay {
   position: fixed;
