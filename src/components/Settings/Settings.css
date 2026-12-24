@@ -687,7 +687,7 @@
 }
 
 .cloud-provider-not-configured {
-  /* text-secondary (not muted) and no opacity dim — keeps the status
+  /* text-secondary (not muted) and no opacity dim, keeps the status
      readable at WCAG AA 4.5:1+ across themes. Italic carries the
      "less prominent" visual signal without dropping below contrast. */
   color: var(--text-secondary);
@@ -735,7 +735,7 @@
 }
 
 /* Compound selector intentionally matches both classes on the same
-   element — raises specificity above `.settings-action-btn:hover`
+   element, raises specificity above `.settings-action-btn:hover`
    (which would otherwise repaint this button in the accent color).
    No !important needed. */
 .settings-action-btn.cloud-remove-confirm-btn {
@@ -1202,7 +1202,7 @@
 /* ── Style pack picker ───────────────────────────────────────────
    4 horizontal rows (1 per pack). Each row has a small "Aa" preview
    tile on the left (rendered in the pack's signature display font)
-   plus the pack name + description on the right. Compact — about
+   plus the pack name + description on the right. Compact, about
    66px per row so the whole picker fits comfortably below the theme
    swatches without forcing a scroll. No hover preview; click commits. */
 

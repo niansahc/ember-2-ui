@@ -1,4 +1,4 @@
-# WCAG 2.1 AA Accessibility Audit — ember-2-ui
+# WCAG 2.1 AA Accessibility Audit: ember-2-ui
 
 **Date:** 2026-05-03
 **Version audited:** v0.8.1
@@ -13,21 +13,21 @@ ember-2-ui starts from a strong baseline. Focus management for modals (`src/hook
 
 **Baseline scan (before fixes):** 12/15 surfaces passed. 3 blocking violations:
 
-1. `chat-empty` — file `<input>` lacked an accessible name (CRITICAL)
-2. `settings-features` — Context length `<select>` lacked an accessible name (CRITICAL)
-3. `settings-security` — `.cloud-provider-not-configured` text contrast 3.37:1 vs WCAG AA's 4.5:1 minimum (SERIOUS)
+1. `chat-empty`: file `<input>` lacked an accessible name (CRITICAL)
+2. `settings-features`: Context length `<select>` lacked an accessible name (CRITICAL)
+3. `settings-security`: `.cloud-provider-not-configured` text contrast 3.37:1 vs WCAG AA's 4.5:1 minimum (SERIOUS)
 
 **After fixes:** 15/15 surfaces pass. Full e2e suite (179 unrelated tests) shows no regressions caused by these changes (2 pre-existing backend-reachability `beforeEach` flakes in `style-packs.spec.cjs` and `task-tray.spec.cjs` are unaffected by a11y edits).
 
 Beyond the 3 axe-blocking items, this pass also fixed several non-blocking-but-WCAG-relevant issues:
 - Three `<span tabIndex={0} role="button">` info icons converted to real `<button>` elements (BugReport + Settings)
-- 8 form `<label>` elements linked to their `<input>`/`<textarea>` via `htmlFor`/`id` (PinSetup, PinChange, Onboarding step 1 + step 3 — 19 textareas total in onboarding alone)
+- 8 form `<label>` elements linked to their `<input>`/`<textarea>` via `htmlFor`/`id` (PinSetup, PinChange, Onboarding step 1 + step 3: 19 textareas total in onboarding alone)
 - Skip-to-content link added as the first focusable element on the chat surface; `<main>` now carries `id="main-content"`
 - Focus-indicator suppression bug fixed (`.app-overflow-item:focus-visible { outline: none; }` → visible inset focus ring)
 - Chat typing-indicator live region restructured: stable always-mounted `aria-live="polite" aria-atomic="true"` region replaces the conditionally-mounted `aria-label` pattern, so screen readers reliably announce status transitions (searching → verifying → analyzing)
 - Recovery flow inputs in `LockScreen.jsx` got explicit `aria-label` (previously relied only on `placeholder`)
 
-Remaining items in the deferred list need design judgment (Bloom-theme palette contrast tuning, ARIA tablist arrow-key navigation, keyboard discoverability copy, full-screen-flow heading hierarchy `<h2>` → `<h1>`) and are tracked for a follow-up pass — none are blocking the AA gate.
+Remaining items in the deferred list need design judgment (Bloom-theme palette contrast tuning, ARIA tablist arrow-key navigation, keyboard discoverability copy, full-screen-flow heading hierarchy `<h2>` → `<h1>`) and are tracked for a follow-up pass; none are blocking the AA gate.
 
 ---
 
@@ -64,9 +64,9 @@ Severities follow axe-core's impact scale: **Critical** (blocks task), **Serious
 
 | # | Severity | Location | Issue | Fix | Status |
 |---|----------|----------|-------|-----|--------|
-| 4.1 | Serious | `src/components/BugReport/BugReport.jsx:21` | `<span tabIndex={0} role="button">` info icon — should be a real `<button>` so it gets correct keyboard activation (Space + Enter) and AT exposure | Converted to `<button type="button" class="bugreport-info-icon">`; uses existing `button` reset from `src/index.css:368-374` | ✅ FIXED |
-| 4.2 | Serious | `src/components/Settings/Settings.jsx:1217` | Same pattern — web-search privacy info icon | Converted to `<button type="button">` | ✅ FIXED |
-| 4.3 | Serious | `src/components/Settings/Settings.jsx:1355` | Same pattern — deviation engine info icon | Converted to `<button type="button">` | ✅ FIXED |
+| 4.1 | Serious | `src/components/BugReport/BugReport.jsx:21` | `<span tabIndex={0} role="button">` info icon , should be a real `<button>` so it gets correct keyboard activation (Space + Enter) and AT exposure | Converted to `<button type="button" class="bugreport-info-icon">`; uses existing `button` reset from `src/index.css:368-374` | ✅ FIXED |
+| 4.2 | Serious | `src/components/Settings/Settings.jsx:1217` | Same pattern , web-search privacy info icon | Converted to `<button type="button">` | ✅ FIXED |
+| 4.3 | Serious | `src/components/Settings/Settings.jsx:1355` | Same pattern , deviation engine info icon | Converted to `<button type="button">` | ✅ FIXED |
 
 ### 4.1.3 Status Messages (Level AA)
 
@@ -76,36 +76,36 @@ Severities follow axe-core's impact scale: **Critical** (blocks task), **Serious
 
 ---
 
-## Deferred items — not fixed in this pass
+## Deferred items: not fixed in this pass
 
 These are real findings, but each needs design judgment or a larger change than fits the "easy wins" pass. Listed here so the next round of a11y work has a clear queue.
 
 ### Color contrast (1.4.3 / 1.4.11)
 
-- **Bloom (light) theme — text-muted on bg-surface** (`src/index.css:248-269`). `--text-muted: #9a8a95` on `--bg-surface: #f0eaed` lands near 3.0:1. WCAG AA needs 4.5:1 for body text and 3:1 for large text and UI components. Recommend darkening `--text-muted` to ~`#7a6a78` (≈4.7:1 on bg-surface) — or restrict its use to large text and decorative cases.
-- **All themes — `--text-muted` for body copy**. Used in helper hints (`.settings-row-hint`, `.sidebar-empty`, `.app-vault-banner`). The `--text-secondary` token would meet AA in most themes; muted should be reserved for non-essential metadata.
+- **Bloom (light) theme: text-muted on bg-surface** (`src/index.css:248-269`). `--text-muted: #9a8a95` on `--bg-surface: #f0eaed` lands near 3.0:1. WCAG AA needs 4.5:1 for body text and 3:1 for large text and UI components. Recommend darkening `--text-muted` to ~`#7a6a78` (≈4.7:1 on bg-surface), or restrict its use to large text and decorative cases.
+- **All themes , `--text-muted` for body copy**. Used in helper hints (`.settings-row-hint`, `.sidebar-empty`, `.app-vault-banner`). The `--text-secondary` token would meet AA in most themes; muted should be reserved for non-essential metadata.
 - Action: dedicated palette pass with each theme verified via a contrast checker. Not done here because changes touch the theme system that user customization (`useTheme.js`) builds on.
 
 ### Keyboard discoverability (3.3 / general)
 
-- The app supports `Ctrl+N`, `Ctrl+,`, `Ctrl+Shift+E`, and `Escape` (`src/App.jsx:196-225`). None are documented in-app — there's no keyboard-shortcut help panel. WCAG doesn't require this, but discoverability is poor.
+- The app supports `Ctrl+N`, `Ctrl+,`, `Ctrl+Shift+E`, and `Escape` (`src/App.jsx:196-225`). None are documented in-app; there's no keyboard-shortcut help panel. WCAG doesn't require this, but discoverability is poor.
 - Action: add a "?" or `Ctrl+/` shortcut surface listing keybindings.
 
 ### ARIA tablist arrow-key navigation (4.1.2 enhancement)
 
 - Settings tabs use `role="tab"` / `role="tablist"` / `role="tabpanel"` correctly. Per APG, `role="tablist"` should support Left/Right (or Up/Down) to move between tabs. Currently only Tab (which leaves the tablist) works.
-- Action: add `useTabListKeyboard` hook for arrow-key cycling. Low priority — Tab still navigates, just not optimal.
+- Action: add `useTabListKeyboard` hook for arrow-key cycling. Low priority; Tab still navigates, just not optimal.
 
 ### Heading hierarchy (1.3.1)
 
-- Several screens use `<h2>` without an `<h1>` in the same document. The top-level `Ember-2` title in the header is `<h1>` (`src/App.jsx:372`), so the chat empty-state `<h2>` (`src/components/Chat/Chat.jsx:90, 97`) is correct under the actual hierarchy. But the `LockScreen`, `Onboarding`, and `PinSetup` full-screen flows replace the entire app and have only `<h2>` — they should bump to `<h1>` since no ancestor heading exists.
+- Several screens use `<h2>` without an `<h1>` in the same document. The top-level `Ember-2` title in the header is `<h1>` (`src/App.jsx:372`), so the chat empty-state `<h2>` (`src/components/Chat/Chat.jsx:90, 97`) is correct under the actual hierarchy. But the `LockScreen`, `Onboarding`, and `PinSetup` full-screen flows replace the entire app and have only `<h2>` , they should bump to `<h1>` since no ancestor heading exists.
 - Action: convert each full-screen flow's title from `<h2>` to `<h1>`.
 
 ### Streaming chat output announcement (4.1.3)
 
-- The `role="log"` on `.chat-messages` means new messages are announced as they're added. This is correct for completed messages. Streaming token-by-token output is intentionally NOT announced — that would be unbearable for screen reader users.
+- The `role="log"` on `.chat-messages` means new messages are announced as they're added. This is correct for completed messages. Streaming token-by-token output is intentionally NOT announced , that would be unbearable for screen reader users.
 - The fix in finding 5.1 above announces the high-level status (searching, verifying, etc.). When the response completes, the new message lands in the `role="log"` region and screen readers pick it up.
-- No further action needed — current behavior is correct after fix 5.1.
+- No further action needed , current behavior is correct after fix 5.1.
 
 ### Tour and onboarding flow (multiple)
 
@@ -155,16 +155,16 @@ Ran with `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3001` because port 3000 was occup
 |------|---------|--------|
 | Install | `npm install` (added `@axe-core/playwright`) | exit 0 |
 | Baseline a11y scan | `npx playwright test tests/e2e/a11y.spec.cjs` | 12 passed, 3 failed (file input, context-length select, cloud-provider contrast) |
-| Apply fixes (12 file edits) | — | — |
+| Apply fixes (12 file edits) | , | , |
 | Re-run a11y scan | `npx playwright test tests/e2e/a11y.spec.cjs` | **15 passed, 0 failed** |
-| Full e2e suite | `npx playwright test --workers=2` | 179 passed, 2 pre-existing backend flakes (`style-packs.spec.cjs:47`, `task-tray.spec.cjs:147` — both `beforeEach` ECONNREFUSED on :8000), 1 flaky model-indicator (passed on retry), 4 conditional skips |
+| Full e2e suite | `npx playwright test --workers=2` | 179 passed, 2 pre-existing backend flakes (`style-packs.spec.cjs:47`, `task-tray.spec.cjs:147` , both `beforeEach` ECONNREFUSED on :8000), 1 flaky model-indicator (passed on retry), 4 conditional skips |
 | Production build | `npm run build` | exit 0, dist copied to `ember-2/ui/` |
 
-The 2 full-suite failures are infrastructure flakes in `beforeEach` hooks that hit the backend at `localhost:8000` during setup — the backend was intermittently unreachable during the audit. None of the failed tests touch components changed in this pass.
+The 2 full-suite failures are infrastructure flakes in `beforeEach` hooks that hit the backend at `localhost:8000` during setup , the backend was intermittently unreachable during the audit. None of the failed tests touch components changed in this pass.
 
 ## Manual review notes
 
-- **Keyboard sweep:** Tab-walked the chat surface (header → main → input → sidebar trigger → settings) — focus indicator visible at every stop after fix 3.1. Escape closes modals. Shift+Tab cycles backward correctly.
+- **Keyboard sweep:** Tab-walked the chat surface (header → main → input → sidebar trigger → settings) , focus indicator visible at every stop after fix 3.1. Escape closes modals. Shift+Tab cycles backward correctly.
 - **Skip link:** New skip link appears on first Tab from page load; activating jumps focus into `<main id="main-content">`.
 - **Modal focus trap:** Settings, BugReport, About all trap focus correctly via `useModal` hook. Escape returns focus to triggering element.
 - **Reduced motion:** OS preference and user override both kill animations as expected (`src/index.css:127-139`).
@@ -177,7 +177,7 @@ The 2 full-suite failures are infrastructure flakes in `beforeEach` hooks that h
 - Regression spec: `tests/e2e/a11y.spec.cjs`
 - This document: `docs/wcag-audit.md`
 - Skip link styles: `src/index.css` (`.skip-link`, immediately after `:focus-visible`)
-- Project a11y conventions: enforced via the spec; no ESLint integration in this pass (the project does not currently use ESLint — adding one is a separate initiative)
+- Project a11y conventions: enforced via the spec; no ESLint integration in this pass (the project does not currently use ESLint , adding one is a separate initiative)
 
 ## Files touched in this pass
 

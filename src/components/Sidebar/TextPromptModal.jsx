@@ -1,17 +1,17 @@
 /**
- * TextPromptModal — in-app replacement for window.prompt().
+ * TextPromptModal: in-app replacement for window.prompt().
  *
  * Sidebar used the browser's native prompt() for renaming a conversation and
  * naming a new project, which looks like a browser alert rather than part of
  * Ember and skips the app's own dialog convention. This is a single reusable
  * modal for all three call sites (rename conversation, create project,
- * create-project-and-move) — they're structurally identical: one text field,
+ * create-project-and-move): they're structurally identical: one text field,
  * an optional prefilled value, Cancel/Confirm. useModal handles Escape,
  * focus trap, and focus restore, same as BugReport.
  *
  * Behavioral parity with prompt(): Cancel, Escape, or clicking the overlay
  * all call onCancel with nothing further happening (prompt() returning
- * null). Submitting calls onConfirm(value) with the raw input value —
+ * null). Submitting calls onConfirm(value) with the raw input value;
  * callers keep their existing "empty/whitespace is a no-op" guard.
  */
 import { useState, useEffect, useRef } from 'react'

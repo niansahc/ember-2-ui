@@ -1,4 +1,4 @@
-# ADR 0003 — No fabricated content in the chat transcript
+# ADR 0003 , No fabricated content in the chat transcript
 
 - Status: Accepted
 - Date: 2026-07-26

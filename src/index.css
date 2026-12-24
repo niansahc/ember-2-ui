@@ -1,10 +1,10 @@
 /* ================================================================
-   Global styles & CSS variables — Ember-2 UI
+   Global styles & CSS variables, Ember-2 UI
    ================================================================ */
 
 :root {
   /* ══════════════════════════════════════════════════════════════
-     Base tokens — pack-agnostic, color-theme-agnostic.
+     Base tokens: pack-agnostic, color-theme-agnostic.
      These are overridden by style packs (data-style-pack="...")
      for typography, spacing, radii, motion, shadows, and status
      colors. Color tokens (--bg-*, --accent, --text-*, etc.) are
@@ -21,7 +21,7 @@
   --font-body: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-display: var(--font-body);
   --font-mono: 'Cascadia Code', 'Fira Code', Consolas, 'Courier New', monospace;
-  /* Back-compat alias — many existing rules use --font */
+  /* Back-compat alias, many existing rules use --font */
   --font: var(--font-body);
 
   /* ── Typography: size scale (pack-overridden) ──────────────── */
@@ -43,7 +43,7 @@
   --lh-body:  1.6;
   --lh-loose: 1.75;
 
-  /* ── Spacing scale — 4px base (pack-overridden) ────────────── */
+  /* ── Spacing scale: 4px base (pack-overridden) ────────────── */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -76,7 +76,7 @@
   --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.25);
   --shadow-key: 0 20px 48px -16px rgba(0, 0, 0, 0.5);
 
-  /* ── Status colors — semantic, color-theme-adjacent ───────── */
+  /* ── Status colors: semantic, color-theme-adjacent ───────── */
   /* These are theme-agnostic (green for ok, amber for warn, red
      for danger) because they communicate meaning, not brand. Each
      color theme can override them if needed. */
@@ -97,14 +97,14 @@
 }
 
 /* ══════════════════════════════════════════════════════════════
-   Appearance prefs — font scale, density, reduced motion.
+   Appearance prefs: font scale, density, reduced motion.
    These are user-selectable in Settings > Appearance and apply via
    data-* attributes on <html>. They compose with style packs:
    font scale multiplies --fs-*, density multiplies --space-*, and
    motion-reduce wins over packs via higher specificity.
    ══════════════════════════════════════════════════════════════ */
 
-/* Font scale — scales html's root font-size so every rem-based value
+/* Font scale: scales html's root font-size so every rem-based value
    in the app (typography, padding, gap, radii in rem) scales together.
    16px is the baseline; Small ~0.9×, Large ~1.1×.
    Also updates the --fs-* token scale for consistency with anything
@@ -116,7 +116,7 @@ html[data-font-scale="lg"] {
   font-size: 17.5px;
 }
 
-/* Density — Compact ~0.82× the comfortable spacing. */
+/* Density: Compact ~0.82× the comfortable spacing. */
 [data-density="compact"] {
   --space-1: 3px;
   --space-2: 7px;
@@ -128,7 +128,7 @@ html[data-font-scale="lg"] {
   --space-8: 39px;
 }
 
-/* Motion — OS preference always respected. */
+/* Motion: OS preference always respected. */
 @media (prefers-reduced-motion: reduce) {
   html {
     --duration-fast: 0ms;
@@ -144,7 +144,7 @@ html[data-motion="reduce"] {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   Theme: Ember (default) — purple & orange
+   Theme: Ember (default): purple & orange
    ═══════════════════════════════════════════════════════════════ */
 [data-theme="ember"], :root {
   --bg-primary: #0d0520;
@@ -171,7 +171,7 @@ html[data-motion="reduce"] {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   Theme: Midnight — black & silver
+   Theme: Midnight: black & silver
    ═══════════════════════════════════════════════════════════════ */
 [data-theme="midnight"] {
   --bg-primary: #101010;
@@ -198,7 +198,7 @@ html[data-motion="reduce"] {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   Theme: Forest — deep greens
+   Theme: Forest: deep greens
    ═══════════════════════════════════════════════════════════════ */
 [data-theme="forest"] {
   --bg-primary: #0a160e;
@@ -225,7 +225,7 @@ html[data-motion="reduce"] {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   Theme: Ocean — dark blues
+   Theme: Ocean: dark blues
    ═══════════════════════════════════════════════════════════════ */
 [data-theme="ocean"] {
   --bg-primary: #0a1525;
@@ -252,7 +252,7 @@ html[data-motion="reduce"] {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   Theme: Bloom — light mode, pale pinks & soft greys
+   Theme: Bloom: light mode, pale pinks & soft greys
    ═══════════════════════════════════════════════════════════════ */
 [data-theme="bloom"] {
   --bg-primary: #faf6f7;
@@ -279,7 +279,7 @@ html[data-motion="reduce"] {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   Theme: Custom — user-defined accent & background
+   Theme: Custom: user-defined accent & background
    Variables are applied inline by useTheme; this block is a
    fallback so the selector exists before JS hydrates.
    ═══════════════════════════════════════════════════════════════ */

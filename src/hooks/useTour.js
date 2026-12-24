@@ -9,7 +9,7 @@ import { getPreferences, updatePreferences } from '../api/ember.js'
  * Completion stored in vault preferences (first_run_tour_complete: true).
  */
 /**
- * @param {boolean} isReady — true when the main app is mounted and the
+ * @param {boolean} isReady: true when the main app is mounted and the
  *   sidebar DOM elements exist for Shepherd to attach to. Typically:
  *   `view === 'chat' && !isLocked && !showPinSetup`.
  */
@@ -30,7 +30,7 @@ export function useTour(isReady) {
         if (prefs.first_run_tour_complete) return
         if (cancelled) return
 
-        // 1s delay — sidebar DOM elements need to exist for Shepherd's
+        // 1s delay: sidebar DOM elements need to exist for Shepherd's
         // attachTo selectors. Without this, steps attach to nothing.
         await new Promise((r) => setTimeout(r, 1000))
         if (cancelled) return
@@ -114,7 +114,7 @@ export function useTour(isReady) {
         }
 
         tour.on('complete', markComplete)
-        // Cancel = skip — still mark complete so we never show the tour again
+        // Cancel = skip: still mark complete so we never show the tour again
         tour.on('cancel', markComplete)
 
         tour.start()

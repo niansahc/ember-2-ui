@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * build-with-key.js — production build wrapper.
+ * build-with-key.js: production build wrapper.
  *
  * Pulls the Ember-2 API key out of the system keyring (where set_api_key.py
  * stored it), bakes it into the Vite bundle as VITE_EMBER_API_KEY, runs
@@ -13,20 +13,20 @@
  *   `script-src 'self'` (no 'unsafe-inline'), which the backend now sets,
  *   and it never worked for partner-install scenarios where the UI is
  *   served from a different origin than the backend. Baking the key at
- *   build time eliminates both problems — the running bundle has the key
+ *   build time eliminates both problems: the running bundle has the key
  *   directly, no inline script, no cross-origin assumption.
  *
  * Key resolution order (first hit wins):
- *   1. EMBER_API_KEY environment variable — useful for CI / overrides
- *   2. System keyring under service "ember-2" / username "api_key" —
+ *   1. EMBER_API_KEY environment variable, useful for CI / overrides
+ *   2. System keyring under service "ember-2" / username "api_key":
  *      read via the ember-2 backend venv's python (it already has the
  *      `keyring` package). Same source set_api_key.py writes to.
- *   3. .env file VITE_EMBER_API_KEY=... — last-resort fallback for dev
+ *   3. .env file VITE_EMBER_API_KEY=..., last-resort fallback for dev
  *      machines that haven't run set_api_key.py yet.
  *   4. Hard error with actionable instructions.
  *
  * Usage:
- *   npm run build                # default — full pipeline
+ *   npm run build                # default: full pipeline
  *   node scripts/build-with-key.js
  *
  * No arguments. Exits non-zero on any failure.
@@ -72,12 +72,12 @@ function fromEnvVar() {
 
 /**
  * Read the key out of the system credential store via the backend venv's
- * python + keyring package. Returns null if any step fails — we fall
+ * python + keyring package. Returns null if any step fails; we fall
  * through to the next source rather than blowing up here.
  */
 function fromKeyring() {
   if (!existsSync(VENV_PYTHON)) {
-    log(`venv python not found at ${VENV_PYTHON} — skipping keyring lookup`)
+    log(`venv python not found at ${VENV_PYTHON}, skipping keyring lookup`)
     return null
   }
   const probe = spawnSync(
@@ -140,7 +140,7 @@ function runViteBuild(apiKey) {
   // Passing the key via env (not argv) keeps it out of the process list.
   const viteBin = resolve(REPO_ROOT, 'node_modules', 'vite', 'bin', 'vite.js')
   if (!existsSync(viteBin)) {
-    fatal(`vite bin not found at ${viteBin} — did npm install run?`)
+    fatal(`vite bin not found at ${viteBin}; did npm install run?`)
   }
   execFileSync(
     process.execPath,

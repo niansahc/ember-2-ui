@@ -1,5 +1,5 @@
 /**
- * MessageBubble — a single message in the conversation.
+ * MessageBubble: a single message in the conversation.
  *
  * Wrapped in React.memo so only the bubble whose message object changed
  * re-renders (not every bubble on each streaming chunk). Handles:
@@ -18,7 +18,7 @@ import './MessageBubble.css'
 
 /**
  * Turn a vault source record into a human-friendly citation string.
- * G sends { type, timestamp, summary } — we want something warm and
+ * G sends { type, timestamp, summary }; we want something warm and
  * readable like "Based on a conversation from March 15" rather than
  * raw metadata. Falls back to the summary if type is unexpected.
  */
@@ -58,7 +58,7 @@ function sourceLabel(msg) {
   return parts.length > 0 ? parts.join(' + ') : null
 }
 
-// React.memo — prevents re-render when sibling messages update.
+// React.memo: prevents re-render when sibling messages update.
 // Each bubble only re-renders when its own message object changes.
 export default memo(function MessageBubble({ message, isLast, onRegenerate, onEdit }) {
   const isUser = message.role === 'user'
@@ -213,7 +213,7 @@ export default memo(function MessageBubble({ message, isLast, onRegenerate, onEd
           )}
         </div>
 
-        {/* Unified source label — one line showing where the response drew from.
+        {/* Unified source label: one line showing where the response drew from.
             Replaces the old separate web search magnifying glass and vault dot.
             Suppressed entirely for zero-hit responses (identity queries, plain LLM). */}
         {!isUser && sourceLabel(message) && (
@@ -223,7 +223,7 @@ export default memo(function MessageBubble({ message, isLast, onRegenerate, onEd
           </div>
         )}
 
-        {/* Vault source citations — "Based on a conversation from March 15" etc. */}
+        {/* Vault source citations: "Based on a conversation from March 15" etc. */}
         {!isUser && message.vaultSources && message.vaultSources.length > 0 && (
           <div className="bubble-vault-sources" aria-label="Vault sources" data-testid="bubble-vault-sources">
             {message.vaultSources.slice(0, 5).map((src, i) => (
@@ -235,7 +235,7 @@ export default memo(function MessageBubble({ message, isLast, onRegenerate, onEd
           </div>
         )}
 
-        {/* Inline source citations (web search) — suppress entirely when
+        {/* Inline source citations (web search): suppress entirely when
             no sources have meaningful content (url + title both required) */}
         {!isUser && message.sources && message.sources.filter((s) => s.url && s.title).length > 0 && (
           <div className="bubble-sources" aria-label="Sources">
@@ -266,7 +266,7 @@ export default memo(function MessageBubble({ message, isLast, onRegenerate, onEd
           </div>
         )}
 
-        {/* Actions bar — visible on hover */}
+        {/* Actions bar: visible on hover */}
         {!editing && (
           <div className="bubble-actions">
             <span className="bubble-timestamp" title={message.timestamp}>

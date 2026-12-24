@@ -1,10 +1,10 @@
 /**
- * useTransientError — per-key error messages that wipe themselves after a beat.
+ * useTransientError: per-key error messages that wipe themselves after a beat.
  *
  * Extracted from the Sidebar task-error idiom so every optimistic mutation in
  * the app can fail the same way: roll the state back, then `setError(id, msg)`
  * to flash a short "couldn't do that" on the offending row. The message
- * auto-clears after `timeout` ms so a stale failure never lingers — nobody
+ * auto-clears after `timeout` ms so a stale failure never lingers; nobody
  * wants yesterday's "couldn't save" still glaring at them.
  *
  * Keyed by id (task id, conversation id, whatever) so multiple rows can each
@@ -46,7 +46,7 @@ export function useTransientError(timeout = 4000) {
     }, timeout)
   }, [timeout])
 
-  // Sweep any pending timers on unmount — no setState-after-unmount warnings.
+  // Sweep any pending timers on unmount: no setState-after-unmount warnings.
   useEffect(() => {
     const pending = timers.current
     return () => {

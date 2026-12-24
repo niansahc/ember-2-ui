@@ -1,5 +1,5 @@
 /**
- * thinkingSettings.js — pure logic for the "Think before replying" toggle.
+ * thinkingSettings.js: pure logic for the "Think before replying" toggle.
  *
  * Backend contract (ember-2 PR #316): GET/POST /v1/settings/thinking, body
  * { enabled, model, supported: true|false|null, cloud }. This file owns the

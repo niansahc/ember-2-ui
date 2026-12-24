@@ -1,4 +1,4 @@
-/* ── Sidebar — conversation list, projects, search, task tray, footer ── */
+/* ── Sidebar: conversation list, projects, search, task tray, footer ── */
 
 .sidebar {
   position: fixed;
@@ -40,7 +40,7 @@
   }
 }
 
-/* ── Icon row (top of sidebar — new, search, collapse) ───────── */
+/* ── Icon row (top of sidebar: new, search, collapse) ───────── */
 
 .sidebar-icon-row {
   display: none;

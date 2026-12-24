@@ -1,5 +1,5 @@
 /**
- * StylePackPicker — card grid for choosing a style pack.
+ * StylePackPicker: card grid for choosing a style pack.
  *
  * Renders a 2×2 grid on ≥600px viewports, collapsing to a single
  * column on narrower screens. Each card shows a small "Aa" preview
@@ -7,7 +7,7 @@
  * and a one-line description.
  *
  * Clicking commits the change via setStylePack (no hover preview,
- * by design — clean simple commit, user can always click back).
+ * by design: clean simple commit, user can always click back).
  */
 import { memo } from 'react'
 

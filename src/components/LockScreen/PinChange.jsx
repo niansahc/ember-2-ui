@@ -1,8 +1,8 @@
 /**
- * PinChange — modal flow for changing an existing PIN.
+ * PinChange: modal flow for changing an existing PIN.
  *
  * Three-step wizard: verify → form → done.
- *   1. verify: user enters current PIN (pure UI state — not pre-verified
+ *   1. verify: user enters current PIN (pure UI state, not pre-verified
  *      against the backend to avoid an extra round-trip; the /pin/change
  *      endpoint re-verifies atomically at submit).
  *   2. form: user enters new PIN + confirmation.

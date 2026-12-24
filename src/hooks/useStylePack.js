@@ -1,8 +1,8 @@
 /**
- * useStylePack — manages style pack selection.
+ * useStylePack: manages style pack selection.
  *
  * Style packs are a typography + spacing + motion + decoration layer that
- * composes with the color theme system. Packs NEVER define colors — they
+ * composes with the color theme system. Packs NEVER define colors; they
  * reference color tokens from the active theme (var(--accent), etc.).
  *
  * Selection is applied via `data-style-pack` attribute on <html>, mirroring
@@ -10,7 +10,7 @@
  * localStorage under the key 'ember-style-pack'.
  *
  * A URL query param (?style-pack=hacker) overrides localStorage for the
- * session — useful for development, screenshots, and sharing specific pack
+ * session, useful for development, screenshots, and sharing specific pack
  * states without changing the user's saved preference.
  */
 import { useState, useEffect, useCallback } from 'react'
@@ -73,7 +73,7 @@ function readInitialPack() {
  *   localStorage. This keeps the URL param (?style-pack=...) ephemeral:
  *   visiting with the param sets the pack for the session without
  *   overwriting the user's saved preference.
- * - localStorage is written only in setStylePack — i.e. only when the
+ * - localStorage is written only in setStylePack, i.e. only when the
  *   user explicitly picks a pack from the UI.
  */
 export function useStylePack() {

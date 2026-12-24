@@ -1,5 +1,5 @@
 /**
- * Splash — the first screen. Probes the backend, shows the mascot
+ * Splash: the first screen. Probes the backend, shows the mascot
  * with a pulse animation while connecting, then transitions to the app.
  * API-first / mock-fallback pattern: tries the real backend, falls back
  * to mock data if it's unreachable (lets the UI render in dev without G).
@@ -27,11 +27,11 @@ export default function Splash({ onConnected }) {
         if (result.ok) {
           setStatus('connected')
           // 200ms is enough to flash "Ready." without feeling sluggish.
-          // Was 600ms — cut per v0.15.0 performance audit.
+          // Was 600ms, cut per v0.15.0 performance audit.
           setTimeout(() => onConnected(result.model), 200)
           return
         }
-        // Real API returned not ok — try mock fallback
+        // Real API returned not ok, try mock fallback
         const mock = await mockCheckConnection()
         if (cancelled) return
         if (mock.ok) {

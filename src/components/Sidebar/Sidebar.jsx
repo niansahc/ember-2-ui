@@ -1,5 +1,5 @@
 /**
- * Sidebar — conversation list, project navigation, and task tray.
+ * Sidebar: conversation list, project navigation, and task tray.
  *
  * Data loading uses a real-API-first, mock-fallback pattern (same as useChat).
  * Conversations and tasks are loaded into refs so polling callbacks always
@@ -47,7 +47,7 @@ export default function Sidebar({
   const [search, setSearch] = useState('')
   const [contextMenu, setContextMenu] = useState(null)
   const contextRef = useRef(null)
-  // In-app replacement for window.prompt() — shape: { title, defaultValue, confirmLabel, onConfirm }.
+  // In-app replacement for window.prompt(), shape: { title, defaultValue, confirmLabel, onConfirm }.
   const [textPrompt, setTextPrompt] = useState(null)
   const [tasks, setTasks] = useState([])
   const [showAllTasks, setShowAllTasks] = useState(false)
@@ -55,11 +55,11 @@ export default function Sidebar({
   const [doneTasks, setDoneTasks] = useState(new Set())
   // Per-row transient error messages (task id / conversation id -> message).
   // Every optimistic mutation that fails flashes here for a few seconds, then
-  // the message auto-clears. Shared across task rows and conversation rows —
+  // the message auto-clears. Shared across task rows and conversation rows;
   // ids don't collide across the two namespaces.
   const { errors: rowErrors, setError: setRowError, clearError: clearRowError } = useTransientError(4000)
 
-  // Collapse state — persisted in localStorage
+  // Collapse state: persisted in localStorage
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem('ember-sidebar-collapsed') === 'true' } catch { return false }
   })
@@ -84,7 +84,7 @@ export default function Sidebar({
   const projectsWriteSeq = useRef(0)
   const conversationsWriteSeq = useRef(0)
 
-  // Load conversations — try real API, fall back to mock.
+  // Load conversations: try real API, fall back to mock.
   // Stored in a ref so the polling interval and post-stream refresh always
   // call the current closure without needing to re-register the interval.
   const loadConversationsRef = useRef(null)
@@ -150,7 +150,7 @@ export default function Sidebar({
     return () => { ignore = true }
   }, [])
 
-  // Load active/proposed tasks — ref for the same reason as loadConversationsRef.
+  // Load active/proposed tasks: ref for the same reason as loadConversationsRef.
   const loadTasksRef = useRef(null)
   loadTasksRef.current = async function loadTasks() {
     try {
@@ -206,7 +206,7 @@ export default function Sidebar({
       return next
     })
 
-    // PATCH in background — on failure, snap the checkbox back and say so
+    // PATCH in background: on failure, snap the checkbox back and say so
     updateTaskStatus(taskId, newStatus).catch(() => {
       setDoneTasks(snapshot)
       setRowError(taskId, "Couldn't update. Try again.")
@@ -342,7 +342,7 @@ export default function Sidebar({
     setConversations((prev) => prev.filter((c) => c.id !== conv.id))
     try {
       await realDeleteConversation(conv.id)
-      // Only clear the active chat etc. once the delete actually succeeded —
+      // Only clear the active chat etc. once the delete actually succeeded;
       // otherwise a failed delete would yank the conversation out from under
       // the user while the row is still sitting there on the server.
       onDeleteConversation?.(conv.id)
@@ -372,7 +372,7 @@ export default function Sidebar({
     }
   }
 
-  // Default project colors — cycles through these for new projects
+  // Default project colors: cycles through these for new projects
   const PROJECT_COLORS = ['#ff8c00', '#4a9eff', '#8b5cf6', '#6bcb8b', '#e85d75', '#f5c542']
 
   function handleCreateProject() {
@@ -425,7 +425,7 @@ export default function Sidebar({
   // stay readable; ConvoItem itself lives at module scope (see below).
   const convoRowProps = { rowErrors, activeConversationId, onSelect: handleConvoClick, onContextMenu: handleContextMenu }
 
-  // Search bar is inline JSX, not a nested component — a nested function component
+  // Search bar is inline JSX, not a nested component: a nested function component
   // would create a new type on every render, causing React to unmount/remount the
   // input on each keystroke and destroy focus.
 
@@ -652,7 +652,7 @@ export default function Sidebar({
             </div>
 
             <div className="sidebar-scroll">
-              {/* Search results — flat list */}
+              {/* Search results: flat list */}
               {search ? (
                 <>
                   {filteredConvos.length > 0 ? (
@@ -665,7 +665,7 @@ export default function Sidebar({
                 </>
               ) : (
                 <>
-                  {/* Projects section — always visible */}
+                  {/* Projects section: always visible */}
                   <div className="sidebar-section">
                     <div className="sidebar-section-header">
                       <div className="sidebar-section-label">Projects</div>
@@ -723,7 +723,7 @@ export default function Sidebar({
           </>
         )}
 
-        {/* Task tray — bottom-anchored, above footer */}
+        {/* Task tray: bottom-anchored, above footer */}
         {!collapsed && tasks.length > 0 && (
           <div className="sidebar-tasks">
             <div className="sidebar-time-label">TASKS</div>

@@ -1,6 +1,6 @@
-/* ── LockScreen — full-screen PIN gate ── */
+/* ── LockScreen: full-screen PIN gate ── */
 
-/* ── Overlay — covers everything, z-10000 sits above all other UI ── */
+/* ── Overlay: covers everything, z-10000 sits above all other UI ── */
 .lock-overlay {
   position: fixed;
   inset: 0;
