@@ -1450,7 +1450,7 @@ export default memo(function Settings({
                 <div className="settings-row-info">
                   <span className="settings-row-label">Context length</span>
                   <span className="settings-row-hint">
-                    Max tokens Ollama uses for context. Higher values use more VRAM. Default: 8192.
+                    Max tokens Ollama uses for context. Higher values use more VRAM. Default: 16384.
                   </span>
                 </div>
                 <select
