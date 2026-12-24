@@ -1,5 +1,5 @@
 /**
- * App — root component and global state orchestrator.
+ * App: root component and global state orchestrator.
  *
  * Manages view routing (splash → chat), lock screen, onboarding,
  * PIN setup, sidebar/settings modals, keyboard shortcuts, and
@@ -63,7 +63,7 @@ export default function App() {
   const [showPinChange, setShowPinChange] = useState(false)
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [onboardingInitial, setOnboardingInitial] = useState({ profile: {}, lodestone: {} })
-  // Returning-user greeting — populated from prefs after first load.
+  // Returning-user greeting, populated from prefs after first load.
   // `userName` is parsed from onboarding's free-form identity answer.
   // `hasOnboarded` gates between the welcome copy (first-timers) and
   // the personalized time-of-day greeting (returning users).
@@ -88,13 +88,13 @@ export default function App() {
   const [bareMode, setBareMode] = useState(false)
   const [vaultOff, setVaultOff] = useState(false)
 
-  // Mobile overflow menu ("⋯") — collapses the right-side action cluster
+  // Mobile overflow menu ("⋯"): collapses the right-side action cluster
   // below 600px so the header fits a single row on phones. Mirrors the
   // ServiceStatus open/outside-click pattern; hidden on desktop via CSS.
   const [overflowOpen, setOverflowOpen] = useState(false)
   const overflowRef = useRef(null)
 
-  // Guided first-run tour — shows once for new users, only when not locked
+  // Guided first-run tour: shows once for new users, only when not locked
   useTour(view === 'chat' && !isLocked && !showPinSetup)
 
   // Check PIN status and lock preferences on app load
@@ -126,7 +126,7 @@ export default function App() {
         }
         // For returning users, capture data used by the personalized
         // chat-empty greeting. `identity` is a free-form string like
-        // "Alex, they/them" — the Chat component parses out the first
+        // "Alex, they/them": the Chat component parses out the first
         // name at render time.
         setHasOnboarded(!!prefs.onboarding_complete)
         setUserName(prefs.onboarding_profile_answers?.identity || null)
@@ -143,7 +143,7 @@ export default function App() {
     }
     checkLock()
 
-    // Developer mode — fetch vault label for header/sidebar badges
+    // Developer mode: fetch vault label for header/sidebar badges
     async function checkDevMode() {
       try {
         const result = await getDeveloperStatus()
@@ -154,7 +154,7 @@ export default function App() {
     checkDevMode()
   }, [view])
 
-  // Idle timeout — lock after N minutes of inactivity
+  // Idle timeout: lock after N minutes of inactivity
   useIdleTimeout(
     lockPrefs.idle_timeout,
     () => { if (pinIsSet) setIsLocked(true) },
@@ -162,7 +162,7 @@ export default function App() {
   )
 
   // Persist new session ID to localStorage so the conversation survives a page refresh.
-  // Only fires once per session — when the first message arrives and no conversation is
+  // Only fires once per session, when the first message arrives and no conversation is
   // tracked yet. Subsequent messages in the same session are a no-op.
   // An error turn alone does not count: after a 404 on load the screen holds
   // only the not-found notice under a fresh session id that the backend has
@@ -176,7 +176,7 @@ export default function App() {
     }
   }, [hasRealMessage, sessionId, activeConversation])
   // Appearance state (theme / style pack / font scale / density / motion) now
-  // lives in AppearanceContext — App no longer instantiates or forwards it.
+  // lives in AppearanceContext; App no longer instantiates or forwards it.
 
   // Close overflow menu on outside tap/click. Mirrors ServiceStatus.
   useEffect(() => {
@@ -198,19 +198,19 @@ export default function App() {
         setSidebarOpen(false)
         return
       }
-      // Ctrl/Cmd+N — new conversation
+      // Ctrl/Cmd+N: new conversation
       if ((e.ctrlKey || e.metaKey) && e.key === 'n') {
         e.preventDefault()
         handleNewConversation()
         return
       }
-      // Ctrl/Cmd+Shift+E — export conversation
+      // Ctrl/Cmd+Shift+E: export conversation
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'E') {
         e.preventDefault()
         exportConversation()
         return
       }
-      // Ctrl/Cmd+, — open settings
+      // Ctrl/Cmd+,: open settings
       if ((e.ctrlKey || e.metaKey) && e.key === ',') {
         e.preventDefault()
         setSettingsOpen((prev) => !prev)
@@ -238,7 +238,7 @@ export default function App() {
   const handleConnected = useCallback((detectedModel) => {
     setModel(detectedModel)
     setView('chat')
-    // Splash already provides the model from /api/health — no need for a
+    // Splash already provides the model from /api/health; no need for a
     // redundant GET /model here. Settings will fetch fresh model info when
     // opened. Dropping this saves one network request on every boot.
     // Restore active conversation from localStorage if one was saved
@@ -320,7 +320,7 @@ export default function App() {
     try { localStorage.setItem(SAVED_SESSION_KEY, id) } catch {}
     if (projectId) setActiveProject(projectId)
     setSidebarOpen(false)
-    // Per-conversation toggles reset on any conversation entry — vault ON, bare OFF.
+    // Per-conversation toggles reset on any conversation entry: vault ON, bare OFF.
     // setChatOptions clears the ref-side flags so the next request sends defaults.
     setBareMode(false)
     setVaultOff(false)
@@ -339,12 +339,12 @@ export default function App() {
     return <Splash onConnected={handleConnected} />
   }
 
-  // Lock screen — renders over everything when locked
+  // Lock screen: renders over everything when locked
   if (isLocked) {
     return <LockScreen onUnlock={() => setIsLocked(false)} />
   }
 
-  // Onboarding — first-run structured flow
+  // Onboarding: first-run structured flow
   if (showOnboarding) {
     return (
       <Onboarding
@@ -360,7 +360,7 @@ export default function App() {
     )
   }
 
-  // PIN setup prompt — after tour, before first use
+  // PIN setup prompt: after tour, before first use
   if (showPinSetup) {
     return (
       <PinSetup
@@ -376,7 +376,7 @@ export default function App() {
     )
   }
 
-  // PIN change flow — triggered from Settings when a PIN already exists
+  // PIN change flow: triggered from Settings when a PIN already exists
   if (showPinChange) {
     return (
       <PinChange
@@ -388,7 +388,7 @@ export default function App() {
 
   return (
     <div className="app-layout">
-      {/* Skip link — first focusable element on the page so keyboard /
+      {/* Skip link: first focusable element on the page so keyboard /
           screen-reader users can bypass the sidebar + header on Tab. */}
       <a href="#main-content" className="skip-link">Skip to main content</a>
       <Sidebar
@@ -497,7 +497,7 @@ export default function App() {
                 </svg>
               </button>
             )}
-            {/* Overflow "⋯" — mobile only (CSS-gated). Surfaces the three
+            {/* Overflow "⋯": mobile only (CSS-gated). Surfaces the three
                 actions above so the header can fit a single row at 360px. */}
             <div className="app-overflow" ref={overflowRef}>
               <button

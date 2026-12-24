@@ -3,7 +3,7 @@ const { defineConfig } = require('@playwright/test')
 
 // baseURL default is :3000 (Vite dev server) so tests hit live branch code
 // via HMR. Auto-started below via `webServer`. To test against the deployed
-// build served by the FastAPI backend on :8000, set PLAYWRIGHT_BASE_URL —
+// build served by the FastAPI backend on :8000, set PLAYWRIGHT_BASE_URL;
 // the webServer block only matters when :3000 is the target.
 module.exports = defineConfig({
   testDir: './tests/e2e',

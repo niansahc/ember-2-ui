@@ -30,7 +30,7 @@ export default function ServiceStatus() {
   const [expanded, setExpanded] = useState(false)
   const [restarting, setRestarting] = useState(false)
   const [shuttingDown, setShuttingDown] = useState(false)
-  // Surfaced when shutdownService() rejects — currently expected because the
+  // Surfaced when shutdownService() rejects, currently expected because the
   // backend endpoint (POST /v1/service/shutdown) has not shipped yet. Keeps
   // the user from clicking into silence. Cleared on next attempt or panel close.
   const [shutdownError, setShutdownError] = useState(null)
@@ -65,7 +65,7 @@ export default function ServiceStatus() {
   // the same commit that flips `expanded` to true, but a *passive* effect
   // (useEffect) flushes asynchronously AFTER the browser paints. That opened a
   // window where the panel was painted and actionable but this pointerdown
-  // listener wasn't registered yet — an outside click landing in that window
+  // listener wasn't registered yet; an outside click landing in that window
   // closed nothing, so the panel stayed open. That was the intermittent flake
   // in service-status.spec ("panel closes on outside click", issue #32): it
   // failed first-try and passed on retry once caches warmed. A layout effect
@@ -104,7 +104,7 @@ export default function ServiceStatus() {
       await shutdownService()
       setHealth({ api: 'down' })
     } catch (err) {
-      // Previously a silent catch — the user clicked Shut Down and got no
+      // Previously a silent catch: the user clicked Shut Down and got no
       // feedback. Now we surface the message in the panel. The backend
       // endpoint currently 404s (G repo TODO), so this fires every time.
       setShutdownError(err?.message || 'Shutdown failed. The backend may be unreachable.')
@@ -161,7 +161,7 @@ export default function ServiceStatus() {
                     <polyline points="23 4 23 10 17 10" />
                     <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10" />
                   </svg>
-                  {/* Visible label — the circular-arrow icon alone reads as
+                  {/* Visible label: the circular-arrow icon alone reads as
                       "refresh," which is ambiguous. Spelling it out removes
                       the guesswork for sighted users. aria-label stays on
                       the button for screen readers. */}

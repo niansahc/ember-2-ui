@@ -1,5 +1,5 @@
 /**
- * Segmented — a pill-button group that behaves as a radiogroup.
+ * Segmented: a pill-button group that behaves as a radiogroup.
  *
  * Used for appearance prefs (font size, density) where the options are
  * small and mutually exclusive. Renders inside a .settings-row so the

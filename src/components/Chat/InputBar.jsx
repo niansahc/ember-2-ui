@@ -1,5 +1,5 @@
 /**
- * InputBar — the message composer at the bottom of the chat view.
+ * InputBar: the message composer at the bottom of the chat view.
  *
  * Handles text input, file attachments (images + documents), and the
  * send/stop toggle. The submit button pulls double duty: it sends when
@@ -33,11 +33,11 @@ function classifyFile(file) {
 export default function InputBar({ onSend, isStreaming, onStop }) {
   const [text, setText] = useState('')
   const [files, setFiles] = useState([])       // attached files awaiting send
-  const inputRef = useRef(null)                 // textarea — refocused after send
+  const inputRef = useRef(null)                 // textarea, refocused after send
   const fileRef = useRef(null)                  // hidden <input type="file">
 
   /**
-   * Submit handler — dual-purpose button:
+   * Submit handler, dual-purpose button:
    *   • While streaming → stop generation
    *   • While idle → send message + attachments
    * After sending, clears the input and re-focuses the textarea.
@@ -50,7 +50,7 @@ export default function InputBar({ onSend, isStreaming, onStop }) {
       return
     }
     if (!text.trim() && files.length === 0) return
-    // Split attachments by type — images ride inline, docs go to vault
+    // Split attachments by type: images ride inline, docs go to vault
     const images = files.filter((f) => classifyFile(f) === 'image')
     const documents = files.filter((f) => classifyFile(f) === 'document')
     onSend(text, { images, documents })
@@ -81,7 +81,7 @@ export default function InputBar({ onSend, isStreaming, onStop }) {
 
   return (
     <form className="input-bar" onSubmit={handleSubmit}>
-      {/* ── File chips — previews of attached files ── */}
+      {/* ── File chips: previews of attached files ── */}
       {files.length > 0 && (
         <div className="input-files" role="list" aria-label="Attached files">
           {files.map((f, i) => {
@@ -122,7 +122,7 @@ export default function InputBar({ onSend, isStreaming, onStop }) {
         </div>
       )}
 
-      {/* ── Compose row — attach, textarea, send/stop ── */}
+      {/* ── Compose row: attach, textarea, send/stop ── */}
       <div className="input-row">
         <button
           type="button"
@@ -145,7 +145,7 @@ export default function InputBar({ onSend, isStreaming, onStop }) {
           rows={1}
           aria-label="Message input"
         />
-        {/* Send/stop toggle — same button, different icon + aria label */}
+        {/* Send/stop toggle: same button, different icon + aria label */}
         <button
           type="submit"
           className={`input-send ${isStreaming ? 'input-stop' : ''}`}

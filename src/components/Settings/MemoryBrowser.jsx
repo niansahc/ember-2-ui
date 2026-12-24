@@ -1,11 +1,11 @@
 /**
- * MemoryBrowser — read-only vault inspection panel (Settings > Memory tab).
+ * MemoryBrowser: read-only vault inspection panel (Settings > Memory tab).
  *
  * Makes the vault legible: browse records by type with counts, keyword and
  * semantic search, and a preview of what a message would actually retrieve
  * via the real context-assembly pipeline. Backed entirely by existing
  * endpoints (read-memories, search-memories, semantic-search, debug-context)
- * — no backend changes.
+ * (no backend changes).
  *
  * Deliberately does not show tier/authorship in Browse or Keyword Search:
  * those columns live only in the SQLite vector index and are never written
@@ -26,7 +26,7 @@ import { parseEmberTimestamp } from '../../utils/parseTimestamp.js'
 import Segmented from './Segmented.jsx'
 
 // Mirrors src/memory/storage.py VALID_MEMORY_TYPES. Must be kept in sync
-// manually — same convention as the CLOUD_MODELS hardcoded copy above.
+// manually, same convention as the CLOUD_MODELS hardcoded copy above.
 const MEMORY_TYPES = [
   'profile', 'journal', 'conversation', 'reflection', 'summary', 'state',
   'task', 'project', 'reference', 'ingested', 'archive', 'system_event',
@@ -56,7 +56,7 @@ function TierBadge({ tier }) {
   return <span className={`memory-browser-badge memory-browser-badge-${tier}`}>{tier}</span>
 }
 
-/** Card for a raw canonical JSON record (read-memories / search-memories). No tier/authorship — not present on this shape. */
+/** Card for a raw canonical JSON record (read-memories / search-memories). No tier/authorship, not present on this shape. */
 function RawRecordCard({ record }) {
   const ts = formatTimestamp(record.timestamp || record.created_at)
   return (

@@ -1,24 +1,24 @@
 /**
- * src/api/ember.js — API client for the Ember-2 FastAPI backend.
+ * src/api/ember.js: API client for the Ember-2 FastAPI backend.
  *
  * All fetch calls in the app go through this file. The backend exposes
  * two URL namespaces:
- *   • /v1/...  — OpenAI-compatible endpoints (chat, service, provider keys)
- *   • /...     — Ember-native endpoints (model, ingest, memory, health)
+ *   • /v1/... : OpenAI-compatible endpoints (chat, service, provider keys)
+ *   • /...    : Ember-native endpoints (model, ingest, memory, health)
  * Functions here use API_URL (/v1) for the first and bare paths for the second.
  *
  * URL strategy: every endpoint is same-origin. In dev (Vite on :3000) the
  * proxy block in vite.config.js forwards /v1, /model, /ingest, etc. to the
  * FastAPI backend on :8000. In production the FastAPI server itself serves
  * the built UI from / and the API from the same origin. So we deliberately
- * do NOT hardcode http://localhost:8000 — that would create a cross-origin
+ * do NOT hardcode http://localhost:8000; that would create a cross-origin
  * request from a UI loaded over 127.0.0.1 (which CSP `connect-src 'self'`
  * would correctly reject) and break the partner-install scenario where the
  * backend listens on a different host.
  *
  * Auth: every request includes an `Authorization: Bearer <key>` header via authHeaders().
  * The key is baked into the bundle at build time from the system keyring
- * by scripts/build-with-key.js — it lives in import.meta.env.VITE_EMBER_API_KEY
+ * by scripts/build-with-key.js; it lives in import.meta.env.VITE_EMBER_API_KEY
  * after Vite's compile-time env replacement. We no longer rely on the
  * backend injecting an inline `<script>window.__EMBER_API_KEY__=...</script>`
  * into the served HTML; that was incompatible with `script-src 'self'` CSP.
@@ -76,7 +76,7 @@ export class EmberApiError extends Error {
  * 5xx is `generation_failed` rather than a generic server error because in
  * this app that is overwhelmingly what it means: the FastAPI process answered,
  * so it is up, but something downstream (usually the model provider) did not.
- * That distinction is the whole point — a 200 on /api/health tells you nothing
+ * That distinction is the whole point: a 200 on /api/health tells you nothing
  * about whether the model is reachable.
  */
 function kindForStatus(status) {
@@ -87,7 +87,7 @@ function kindForStatus(status) {
 }
 
 // ---------------------------------------------------------------------------
-// Chat — streaming SSE
+// Chat: streaming SSE
 // ---------------------------------------------------------------------------
 
 /**
@@ -113,7 +113,7 @@ export async function streamChat(messages, { sessionId = '', signal, bareMode, v
     })
   } catch (err) {
     // A user-initiated abort is not a failure and must not become an error
-    // bubble — let it propagate untouched so the caller can ignore it.
+    // bubble; let it propagate untouched so the caller can ignore it.
     if (err?.name === 'AbortError') throw err
     // fetch only rejects on transport-level problems: the process is not
     // listening, DNS failed, the socket died. Nothing answered at all.
@@ -128,13 +128,13 @@ export async function streamChat(messages, { sessionId = '', signal, bareMode, v
     })
   }
 
-  // Transparency headers — canonical names from the backend (G).
+  // Transparency headers: canonical names from the backend (G).
   const usedWebSearch = res.headers.get('x-ember-web-search') === 'true'
   const usedVault = res.headers.get('x-ember-vault-used') === 'true'
   const usedVision = res.headers.get('x-ember-vision-used') === 'true'
 
   // SSE stream parser. Tokens arrive as `data: {...}\n` lines, but network
-  // chunks don't respect line boundaries — a chunk can end mid-line. The
+  // chunks don't respect line boundaries: a chunk can end mid-line. The
   // buffer holds the trailing incomplete line; pop() removes it from the
   // array and saves it for the next read.
   async function* chunks() {
@@ -149,7 +149,7 @@ export async function streamChat(messages, { sessionId = '', signal, bareMode, v
       buffer += decoder.decode(value, { stream: true })
       const lines = buffer.split('\n')
       // Last element is either empty (line ended with \n) or an incomplete
-      // line — stash it back in the buffer for the next chunk.
+      // line; stash it back in the buffer for the next chunk.
       buffer = lines.pop() || ''
 
       for (const line of lines) {
@@ -185,7 +185,7 @@ export async function streamChat(messages, { sessionId = '', signal, bareMode, v
           }
 
           // Error frame: `{ type: 'error', code: '...', message: '...' }`.
-          // The code field is for backend diagnostics only — never expose it to UI.
+          // The code field is for backend diagnostics only; never expose it to UI.
           // Yield only the message for user-facing display.
           if (parsed.type === 'error' && parsed.message) {
             yield { type: 'error', message: parsed.message }
@@ -226,7 +226,7 @@ export async function getVersion() {
   }
 }
 
-/** Quick liveness probe — Splash uses this to decide when the backend is ready. */
+/** Quick liveness probe; Splash uses this to decide when the backend is ready. */
 export async function checkConnection() {
   try {
     const res = await fetch('/api/health', {
@@ -247,7 +247,7 @@ export async function checkConnection() {
 
 /**
  * Poll service health for the status indicator. Reads the existing
- * /api/health endpoint — G is adding a `docker` field alongside the
+ * /api/health endpoint: G is adding a `docker` field alongside the
  * existing `status` and `model` fields. Until shipped, the UI treats
  * a missing `docker` field as "unknown".
  *
@@ -288,7 +288,7 @@ export async function restartService(name) {
 
 /**
  * Shut down the API server. G is building POST /v1/service/shutdown.
- * After this call the backend stops — the dots will go dark on next poll.
+ * After this call the backend stops; the dots will go dark on next poll.
  */
 export async function shutdownService() {
   const res = await fetch(`${API_URL}/service/shutdown`, {
@@ -384,7 +384,7 @@ export async function deleteProviderKey(provider) {
 }
 
 // ---------------------------------------------------------------------------
-// Conversations — session CRUD
+// Conversations: session CRUD
 // ---------------------------------------------------------------------------
 
 /** List recent conversations (Sidebar uses this). */
@@ -453,7 +453,7 @@ export async function deleteConversation(sessionId) {
 }
 
 // ---------------------------------------------------------------------------
-// Projects — CRUD
+// Projects: CRUD
 // ---------------------------------------------------------------------------
 
 /** List all projects (Sidebar project view). */
@@ -491,7 +491,7 @@ export async function moveConversationToProject(conversationId, projectId) {
 // Security / PIN
 // ---------------------------------------------------------------------------
 
-/** Check whether a PIN is set (unauthenticated — runs before unlock). */
+/** Check whether a PIN is set (unauthenticated, runs before unlock). */
 export async function getPinStatus() {
   try {
     const res = await fetch(`${API_URL}/security/pin/status`)
@@ -518,7 +518,7 @@ export async function setPin(pin, recoveryPassphrase) {
 
 /**
  * Verify a PIN attempt. Returns { valid, locked }.
- * 429 = rate-limited lockout (5 min) — the lock screen shows a
+ * 429 = rate-limited lockout (5 min); the lock screen shows a
  * different UI state when `locked: true`, so we map it here
  * instead of throwing.
  */
@@ -534,7 +534,7 @@ export async function verifyPin(pin) {
 }
 
 /**
- * Recovery flow — verify passphrase and set a new PIN.
+ * Recovery flow: verify passphrase and set a new PIN.
  * HTTP error codes map to user-facing messages:
  *   429 → rate-limited lockout (5 min window)
  *   403 → wrong passphrase
@@ -574,7 +574,7 @@ export async function getDiskEncryption() {
 
 /**
  * Change an existing PIN. Requires the current PIN for re-auth.
- * Backend endpoint POST /v1/security/pin/change is implemented by G — wired
+ * Backend endpoint POST /v1/security/pin/change is implemented by G, wired
  * behind the same rate limiter as /pin/verify. Until that ships, Playwright
  * intercepts this route via page.route() to mock the response.
  */
@@ -765,7 +765,7 @@ export async function writeMemory(text, memoryType = 'profile') {
   return await res.json()
 }
 
-/** Write a state record to the vault (metadata is freeform — backend stores as JSON). */
+/** Write a state record to the vault (metadata is freeform: backend stores as JSON). */
 export async function writeState(type, text, { source = 'ui', tags = [], metadata = {} } = {}) {
   const res = await fetch('/write-state', {
     method: 'POST',
@@ -838,13 +838,13 @@ export async function getVaultStorage() {
 }
 
 // ---------------------------------------------------------------------------
-// Memory Browser (Settings > Memory tab) — read-only vault inspection.
+// Memory Browser (Settings > Memory tab): read-only vault inspection.
 // All four return null on failure rather than throwing, so a caller fetching
 // many of these in parallel (one per memory type, for counts) can treat each
 // as independently fail-soft instead of taking down the whole panel.
 // ---------------------------------------------------------------------------
 
-/** Browse-by-type: raw canonical JSON records for one memory type. No tier/authorship — those columns live only in the SQLite vector index, never the JSON file. */
+/** Browse-by-type: raw canonical JSON records for one memory type. No tier/authorship; those columns live only in the SQLite vector index, never the JSON file. */
 export async function readMemories(memoryType, limit = 20) {
   const params = new URLSearchParams({ memory_type: memoryType, limit: String(limit) })
   const res = await fetch(`/read-memories?${params}`, { headers: authHeaders() })
@@ -863,7 +863,7 @@ export async function searchMemories(query, memoryType, limit = 20) {
 /**
  * Semantic (embedding) search. memoryType omitted searches all types.
  * Results include tier/authorship for the SQLite-backed types (conversation,
- * profile, reflection, journal, ingested) — absent for the rest.
+ * profile, reflection, journal, ingested), absent for the rest.
  */
 export async function semanticSearch(query, { limit = 20, memoryType, minScore } = {}) {
   const params = new URLSearchParams({ query, limit: String(limit) })
@@ -888,10 +888,10 @@ export async function debugContext(message) {
   return await res.json()
 }
 
-/** True if an API key was found at boot — Splash uses this to skip auth warnings. */
+/** True if an API key was found at boot; Splash uses this to skip auth warnings. */
 export const hasApiKey = !!API_KEY
 
-/** Build auth headers. Returns {} if no key — the request will still go out but the backend will reject it. */
+/** Build auth headers. Returns {} if no key; the request will still go out but the backend will reject it. */
 function authHeaders() {
   return API_KEY ? { Authorization: `Bearer ${API_KEY}` } : {}
 }

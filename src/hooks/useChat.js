@@ -1,5 +1,5 @@
 /**
- * useChat — the core conversation engine.
+ * useChat: the core conversation engine.
  *
  * Owns message state, session tracking, and streaming. Every chat
  * interaction flows through here: send, regenerate, edit-and-resend,
@@ -18,7 +18,7 @@
  *   • Documents → uploaded to /ingest/upload (vault ingestion path)
  *
  * Per-conversation options (bareMode, vaultEnabled) are stored in a
- * ref — not state — to avoid stale closures in the sendMessage callback.
+ * ref (not state) to avoid stale closures in the sendMessage callback.
  * The ref is cleared on new conversation and updated via setChatOptions.
  *
  * Returns: { messages, isStreaming, streamingStatus, sessionId,
@@ -48,7 +48,7 @@ function fileToDataUrl(file) {
 }
 
 /**
- * useChat — manages message state, session tracking, and streaming responses.
+ * useChat: manages message state, session tracking, and streaming responses.
  *
  * Handles split file attachments: images go with chat, documents go to /ingest/upload.
  *
@@ -74,7 +74,7 @@ export function useChat({ model = null } = {}) {
   // after the first successful stream completes.
   const pendingProjectRef = useRef(null)         // project to assign once session exists
   const projectAssignedRef = useRef(false)       // prevents duplicate assignment calls
-  // Ref, not state — avoids stale closure in sendMessage's useCallback.
+  // Ref, not state, avoids stale closure in sendMessage's useCallback.
   const chatOptionsRef = useRef({})              // per-conversation flags: { bareMode, vaultEnabled }
   // Bumped by anything that changes which conversation is on screen. A
   // conversation load only applies its response if the counter hasn't moved
@@ -103,7 +103,7 @@ export function useChat({ model = null } = {}) {
   }
 
   /**
-   * Add a system-style message from Ember (not from the LLM — UI-injected).
+   * Add a system-style message from Ember (not from the LLM, UI-injected).
    */
   function addEmberMessage(text) {
     setMessages((prev) => [
@@ -274,7 +274,7 @@ export function useChat({ model = null } = {}) {
       // are reflected. Images use the OpenAI vision multipart content format.
       const allMessages = toApiHistory([...messages, userMsg])
 
-      // Stream from real API — tokens arrive one at a time
+      // Stream from real API: tokens arrive one at a time
       // streamChat returns transparency headers so the UI can show
       // indicators for web search, vault, and vision-grounded responses.
       const { stream, usedWebSearch, usedVault, usedVision } = await realStreamChat(allMessages, { sessionId, ...chatOptionsRef.current })
@@ -353,7 +353,7 @@ export function useChat({ model = null } = {}) {
       if (pendingProjectRef.current && !projectAssignedRef.current) {
         // Retry once, then give up. A single retry covers a transient blip
         // (the session was only just created server-side, so the very first
-        // PATCH can race the write) without spiralling into a queue — if the
+        // PATCH can race the write) without spiralling into a queue; if the
         // backend is genuinely down, two tries in a row is plenty to know it.
         for (let attempt = 1; attempt <= 2; attempt++) {
           try {
@@ -394,7 +394,7 @@ export function useChat({ model = null } = {}) {
     chatOptionsRef.current = {}
   }, [])
 
-  /** Reset everything for a new conversation — fresh session, no project, no options. */
+  /** Reset everything for a new conversation: fresh session, no project, no options. */
   const clearMessages = useCallback(() => {
     loadSeqRef.current += 1   // a load still in flight is for a conversation we just left
     setMessages([])
@@ -516,7 +516,7 @@ export function useChat({ model = null } = {}) {
    */
   const regenerate = useCallback(async () => {
     if (isStreaming) return
-    // findLastIndex is ES2023 — intentional, we target modern browsers
+    // findLastIndex is ES2023, intentional, we target modern browsers
     const lastUserIdx = messages.findLastIndex((m) => m.role === 'user')
     if (lastUserIdx === -1) return
     const trimmed = messages.slice(0, lastUserIdx + 1)
@@ -595,7 +595,7 @@ export function useChat({ model = null } = {}) {
     }
   }, [messages, isStreaming, sessionId, model])
 
-  /** Edit a previous user message and resend — trims everything after it and re-sends. */
+  /** Edit a previous user message and resend, trims everything after it and re-sends. */
   const editAndResend = useCallback(async (messageId, newText) => {
     if (isStreaming) return
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react'
 
 /**
- * useModal — handles Escape key dismissal and focus trapping for modals.
+ * useModal: handles Escape key dismissal and focus trapping for modals.
  *
  * Usage:
  *   const modalRef = useModal(isOpen, onClose)
@@ -30,7 +30,7 @@ export function useModal(isOpen, onClose) {
   useEffect(() => {
     if (isOpen) {
       previousFocusRef.current = document.activeElement
-      // rAF defers the query to the next paint — React may not have flushed
+      // rAF defers the query to the next paint; React may not have flushed
       // DOM updates by the time this effect fires synchronously.
       requestAnimationFrame(() => {
         if (modalRef.current) {

@@ -1,16 +1,16 @@
 /**
- * greeting.js — time-of-day greetings in Ember's voice.
+ * greeting.js: time-of-day greetings in Ember's voice.
  *
  * Her nature (see ember-2/config/nature.yaml): sincerity, directness,
  * warmth without softness, economy, restraint, wry without cruelty,
- * relational presence. Greetings reflect that — short, honest, never
+ * relational presence. Greetings reflect that: short, honest, never
  * performative. No "Good morning, dear friend!" energy.
  *
- * Returns a { title, subtitle } pair. Subtitle is often null — Ember
+ * Returns a { title, subtitle } pair. Subtitle is often null; Ember
  * doesn't fill space when space will do. Name appears ~40% of the
  * time; the rest, the greeting stands on its own.
  *
- * Randomness is intentionally via Math.random() — consumers should
+ * Randomness is intentionally via Math.random(); consumers should
  * memoize the result for the session (e.g. useState(() => getGreeting(...)))
  * so the greeting doesn't flicker on re-render.
  */
@@ -32,7 +32,7 @@ function bucketFor(hour) {
 // Greeting pools -- each entry is a complete, self-contained line.
 // {name} is filled at render time; lines without {name} are used when
 // we're rolling the "no name" branch. Lines avoid work-schedule,
-// location, and bedtime assumptions — Ember doesn't know where you
+// location, and bedtime assumptions: Ember doesn't know where you
 // are, what your schedule is, or when you sleep. 18 variants per
 // sub-pool = 180 titles total; per-bucket repeat rate for a daily
 // user is roughly once every five to six weeks.
@@ -268,7 +268,7 @@ const SUBTITLES_POOL = [
   null, null, null, null, null, null, null, null,
 ]
 
-// Simple seedable random — not cryptographic; just for determinism in tests
+// Simple seedable random, not cryptographic; just for determinism in tests
 // if we ever need it. Consumers pass a custom rng or rely on Math.random.
 function pick(array, rng) {
   return array[Math.floor((rng || Math.random)() * array.length)]

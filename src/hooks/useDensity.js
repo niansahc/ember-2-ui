@@ -1,5 +1,5 @@
 /**
- * useDensity — user-selectable spacing density.
+ * useDensity: user-selectable spacing density.
  *
  * Multiplies the --space-* token scale via attribute-based overrides
  * in index.css. 'compact' roughly x0.82 the spacing, useful on small

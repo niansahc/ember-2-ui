@@ -1,5 +1,5 @@
 /**
- * Chat — the main conversation view.
+ * Chat: the main conversation view.
  *
  * Renders the message list, auto-scrolls on new content, shows a
  * typing indicator during streaming, and hosts the InputBar at the
@@ -35,7 +35,7 @@ export default function Chat({ messages, isStreaming, streamingStatus, onSend, o
   const [showScrollBtn, setShowScrollBtn] = useState(false)
 
   // Compute the session greeting ONCE per hasOnboarded/userName transition.
-  // useMemo (not useState) because prefs load asynchronously — Chat often
+  // useMemo (not useState) because prefs load asynchronously: Chat often
   // mounts before hasOnboarded flips true. A lazy useState initializer
   // would lock in null forever; useMemo recomputes when deps change.
   // First-time users (!hasOnboarded) see the static Welcome copy; the
@@ -53,7 +53,7 @@ export default function Chat({ messages, isStreaming, streamingStatus, onSend, o
   }, [messages])
 
   // Show the "scroll to bottom" fab when the user is more than ~120px
-  // from the bottom — enough to mean they scrolled up intentionally.
+  // from the bottom, enough to mean they scrolled up intentionally.
   const handleScroll = useCallback(() => {
     if (!scrollRef.current) return
     const { scrollTop, scrollHeight, clientHeight } = scrollRef.current
@@ -66,7 +66,7 @@ export default function Chat({ messages, isStreaming, streamingStatus, onSend, o
     }
   }
 
-  // Walk backward to find the last assistant message — only that message
+  // Walk backward to find the last assistant message; only that message
   // gets the regenerate button and "isLast" styling. Memoized on messages
   // so streaming-chunk re-renders don't re-scan the full thread each frame.
   const lastAssistantIdx = useMemo(() => {
@@ -100,7 +100,7 @@ export default function Chat({ messages, isStreaming, streamingStatus, onSend, o
         role="log"
         aria-label="Conversation"
       >
-        {/* ── Empty state — shown before the first message ─────────
+        {/* ── Empty state: shown before the first message ─────────
            First-time users (pre-onboarding) see the stable Welcome
            copy that introduces Ember. Returning users get a time-of-
            day greeting in Ember's voice, varied per session, with
@@ -137,7 +137,7 @@ export default function Chat({ messages, isStreaming, streamingStatus, onSend, o
           />
         ))}
 
-        {/* ── Typing indicator — visible while Ember is streaming ──
+        {/* ── Typing indicator: visible while Ember is streaming ──
             aria-hidden because the announcement is delivered via the
             stable sr-only live region above; this element is purely the
             visual presentation and would otherwise be announced twice.
@@ -149,7 +149,7 @@ export default function Chat({ messages, isStreaming, streamingStatus, onSend, o
               beat ("Ember is taking a moment to think it through"),
               rendered while the grounded-path response is being checked
               before any tokens are released. The cadence shift is the
-              primary signal — readable peripherally, even before the
+              primary signal, readable peripherally, even before the
               label is parsed.
             The `.chat-status-label` block is unchanged and renders for
             any STATUS_LABELS-mapped status, including review_pending. */}

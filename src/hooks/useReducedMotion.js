@@ -1,9 +1,9 @@
 /**
- * useReducedMotion — user override for motion reduction.
+ * useReducedMotion: user override for motion reduction.
  *
  * OS-level `prefers-reduced-motion: reduce` is ALWAYS respected via a
  * media query in index.css. This hook lets the user additionally
- * force motion reduction even when the OS hasn't advertised it — via
+ * force motion reduction even when the OS hasn't advertised it, via
  * a data-motion="reduce" attribute with higher specificity than any
  * style pack.
  *

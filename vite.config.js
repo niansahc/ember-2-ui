@@ -16,7 +16,7 @@ const proxyLog = PROXY_LOG ? createWriteStream(PROXY_LOG, { flags: 'a' }) : null
 // server's origin (localhost:3000) on those requests, so every proxied call
 // gets its Origin rewritten to the target before it leaves the proxy.
 // changeOrigin already handles the Host header; it does not touch Origin.
-// Requests without an Origin are left alone — no header is invented.
+// Requests without an Origin are left alone, no header is invented.
 function apiProxy() {
   return {
     target: API_TARGET,
@@ -41,7 +41,7 @@ export default defineConfig({
     // backend's Host/Origin checks.
     host: 'localhost',
     open: !PROXY_LOG,
-    // Proxy API calls to the Ember backend — same-origin from the browser's
+    // Proxy API calls to the Ember backend, same-origin from the browser's
     // view. Prefix list is shared with the e2e catch-all (proxy-prefixes.cjs).
     proxy: Object.fromEntries(proxyPrefixes.map((p) => [p, apiProxy()])),
   },

@@ -1,5 +1,5 @@
 /**
- * useTheme — manages theme selection and custom color generation.
+ * useTheme: manages theme selection and custom color generation.
  *
  * Preset themes are applied via a data-theme attribute on <html> that activates
  * CSS variable sets defined in index.css. The "custom" theme works differently:

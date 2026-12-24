@@ -1,5 +1,5 @@
 /**
- * useFontScale — user-selectable overall font size.
+ * useFontScale: user-selectable overall font size.
  *
  * Multiplies the --fs-* token scale via attribute-based overrides in
  * index.css. Persists in localStorage under 'ember-font-scale'.

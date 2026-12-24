@@ -1,14 +1,14 @@
 /**
- * LockScreen — full-screen PIN gate.
+ * LockScreen: full-screen PIN gate.
  *
  * Renders over the entire app when the user is locked out (launch lock
  * or idle timeout). Two modes:
- *   1. PIN entry — verify against the backend, shake on wrong guess
- *   2. Recovery — enter passphrase + new PIN to regain access
+ *   1. PIN entry: verify against the backend, shake on wrong guess
+ *   2. Recovery: enter passphrase + new PIN to regain access
  *
  * The backend rate-limits PIN attempts: after too many failures it returns
  * a 429 and the UI shows a 5-minute lockout message. The remaining-attempts
- * counter only appears when 3 or fewer tries are left — no need to scare
+ * counter only appears when 3 or fewer tries are left; no need to scare
  * anyone who mistyped once.
  */
 import { useState } from 'react'
@@ -43,7 +43,7 @@ export default function LockScreen({ onUnlock }) {
       return
     }
 
-    // Backend returned 429 — locked out for 5 minutes
+    // Backend returned 429: locked out for 5 minutes
     if (result.locked) {
       setLocked(true)
       setError('Too many attempts. Try again in 5 minutes.')

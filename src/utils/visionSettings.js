@@ -1,11 +1,11 @@
 /**
- * visionSettings.js — resolve the two vision settings from backend
+ * visionSettings.js: resolve the two vision settings from backend
  * preferences, with a one-time promotion path off legacy localStorage.
  *
  * Background (issue #131). Vision was the only behavior toggle in Settings
- * that wrote to localStorage and nowhere else. Everything beside it —
- * conversational_style, deviation_enabled, web_search_autonomous, idle_timeout
- * — round-trips through PATCH /v1/preferences and lands in the vault's
+ * that wrote to localStorage and nowhere else. Everything beside it (
+ * conversational_style, deviation_enabled, web_search_autonomous, idle_timeout)
+ * round-trips through PATCH /v1/preferences and lands in the vault's
  * preferences.json. So vision was browser-scoped: it didn't survive a vault
  * swap, didn't follow you to another device, and vanished on a clean install.
  *
@@ -16,7 +16,7 @@
  * we seed from localStorage and push those values up.
  *
  * The subtle part is what "no vision keys" means. getPreferences() soft-fails
- * to {} by design (src/api/ember.js) — a dead backend and a backend that has
+ * to {} by design (src/api/ember.js): a dead backend and a backend that has
  * simply never been told about vision return the *same* object. We can't tell
  * them apart, so we treat both as "promote from local", and we deliberately
  * do NOT delete the localStorage keys afterward. If the promotion PATCH
@@ -24,12 +24,12 @@
  * the next attempt. Once prefs carry the keys, prefs win every time and the
  * stale local values are simply ignored. Belt and braces, cheap ones.
  *
- * Pure function, no DOM — lives here rather than inline in Settings.jsx so it
+ * Pure function, no DOM, lives here rather than inline in Settings.jsx so it
  * can be tested in the Vitest node lane (same reasoning as greeting.js).
  */
 
 // Matches the backend's DEFAULT_VISION_MODEL (ember-2/src/llm/vision_service.py)
-// and .env.example. Keep these in sync — since the UI now PATCHes this value
+// and .env.example. Keep these in sync; since the UI now PATCHes this value
 // into the vault on promotion, a wrong default here writes a wrong value there.
 export const DEFAULT_VISION_MODEL = 'qwen3-vl:8b'
 
@@ -64,7 +64,7 @@ export function readLegacyVisionSettings() {
  *        raw localStorage values, as returned by readLegacyVisionSettings()
  * @returns {{ enabled: boolean, model: string, needsPromotion: boolean }}
  *
- * needsPromotion is true only when prefs carries neither key — that is the
+ * needsPromotion is true only when prefs carries neither key: that is the
  * one-time upgrade path, and the caller should PATCH the resolved values up.
  */
 export function resolveVisionSettings(prefs = {}, legacy = {}) {
@@ -76,7 +76,7 @@ export function resolveVisionSettings(prefs = {}, legacy = {}) {
 
   // Note the explicit undefined/null check rather than the `prefs.x || false`
   // idiom used elsewhere in Settings.jsx. Vision defaults to ON, so collapsing
-  // absent-to-false would turn vision off for everyone on first load — the
+  // absent-to-false would turn vision off for everyone on first load, the
   // exact bug the promotion path exists to prevent.
   if (hasEnabled || hasModel) {
     return {

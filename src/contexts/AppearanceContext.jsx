@@ -1,8 +1,8 @@
 /**
- * AppearanceContext — the single home for all "how the app looks" state.
+ * AppearanceContext: the single home for all "how the app looks" state.
  *
  * Theme, style pack, font scale, density, and reduced-motion used to be
- * instantiated in App.jsx purely to be forwarded — 16 props threaded straight
+ * instantiated in App.jsx purely to be forwarded: 16 props threaded straight
  * through to Settings, which App never read itself. That was the textbook
  * pass-through drill (issue #24). They live here now: App wraps the tree once,
  * Settings (and the StylePackPicker) just ask for what they need.
@@ -10,10 +10,10 @@
  * Why a Provider that calls the hooks (rather than holding raw state): each of
  * these hooks already owns its localStorage persistence AND the side-effect
  * that writes the `data-*` attribute onto <html>. Calling them here preserves
- * all of that untouched — the Provider is a thin gathering point, not a rewrite.
+ * all of that untouched: the Provider is a thin gathering point, not a rewrite.
  *
  * Re-render note: the Provider only re-renders when one of the five hook values
- * actually changes (a theme switch, a density toggle) — i.e. exactly when its
+ * actually changes (a theme switch, a density toggle), i.e. exactly when its
  * consumers should re-render anyway. These are rare, user-initiated changes, so
  * no memoization gymnastics are warranted.
  */

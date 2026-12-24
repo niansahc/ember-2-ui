@@ -1,12 +1,12 @@
 /**
- * Onboarding — the first-run structured flow (4 steps + done screen).
+ * Onboarding: the first-run structured flow (4 steps + done screen).
  *
- * Step 1: Profile questions — basic identity context, written to vault as memories.
- * Step 2: Lodestone gate — explains what Lodestone is, lets user opt in or skip.
- * Step 3: Lodestone questionnaire — deeper questions mapped to taxonomy categories.
- * Step 4: Lodestone review — backend-processed records shown one by one for
+ * Step 1: Profile questions, basic identity context, written to vault as memories.
+ * Step 2: Lodestone gate, explains what Lodestone is, lets user opt in or skip.
+ * Step 3: Lodestone questionnaire, deeper questions mapped to taxonomy categories.
+ * Step 4: Lodestone review, backend-processed records shown one by one for
  *         confirm / edit / dismiss. Each answer becomes a lodestone record.
- * Step 5: Done — completion state written, user enters the app.
+ * Step 5: Done, completion state written, user enters the app.
  *
  * Answers are persisted to preferences at each step so the user can resume
  * if they close the browser mid-flow.
@@ -34,7 +34,7 @@ const CATEGORY_LABELS = {
   beyond: 'about what you reach toward',
 }
 
-// Step 1 questions — basic profile context, each written to vault as a memory record.
+// Step 1 questions, basic profile context, each written to vault as a memory record.
 const PROFILE_QUESTIONS = [
   {
     key: 'identity',
@@ -87,7 +87,7 @@ const PROFILE_QUESTIONS = [
   },
 ]
 
-// Step 3 sections — deeper questions grouped by theme. Each answered question
+// Step 3 sections: deeper questions grouped by theme. Each answered question
 // becomes a lodestone record via createLodestone(), categorized by QUESTION_CATEGORY_MAP.
 const LODESTONE_SECTIONS = [
   {
@@ -185,12 +185,12 @@ const LODESTONE_SECTIONS = [
 ]
 
 /**
- * Onboarding flow — Steps 1-3.
+ * Onboarding flow: Steps 1-3.
  *
  * Props:
- *   onComplete(lodestoneData | null) — called when onboarding finishes
- *   initialProfile — { key: answer } from previous onboarding (preferences)
- *   initialLodestone — { key: answer } from previous onboarding (preferences)
+ *   onComplete(lodestoneData | null): called when onboarding finishes
+ *   initialProfile: { key: answer } from previous onboarding (preferences)
+ *   initialLodestone: { key: answer } from previous onboarding (preferences)
  */
 export default function Onboarding({ onComplete, initialProfile, initialLodestone }) {
   const [step, setStep] = useState(1)                            // 1-5 (steps described in file docstring)
@@ -199,7 +199,7 @@ export default function Onboarding({ onComplete, initialProfile, initialLodeston
   const [saving, setSaving] = useState(false)
   const [expandedHelp, setExpandedHelp] = useState(null)          // which question's "?" tooltip is open
 
-  // Step 4: review — backend returns processed lodestone records,
+  // Step 4: review, backend returns processed lodestone records,
   // user walks through them one at a time confirming or dismissing.
   const [proposedRecords, setProposedRecords] = useState([])
   const [reviewIndex, setReviewIndex] = useState(0)               // which record is being reviewed
@@ -255,7 +255,7 @@ export default function Onboarding({ onComplete, initialProfile, initialLodeston
     const records = []
     for (const q of answered) {
       try {
-        // Fallback to 'character' if the question key isn't mapped — broadest bucket
+        // Fallback to 'character' if the question key isn't mapped, broadest bucket
         const category = QUESTION_CATEGORY_MAP[q.key] || 'character'
         const result = await createLodestone(
           lodestoneAnswers[q.key].trim(),
@@ -287,10 +287,10 @@ export default function Onboarding({ onComplete, initialProfile, initialLodeston
     const value = editingValue !== null ? editingValue : record.value
     try {
       await updateLodestone(record.id, { confirmed: true })
-      // If edited, we confirmed with the original — update the value in the record
+      // If edited, we confirmed with the original; update the value in the record
       if (editingValue !== null && editingValue !== record.value) {
         // The API confirmed the original; for edited values we'd need a separate update
-        // For now, confirm is sufficient — the value was already written on POST
+        // For now, confirm is sufficient; the value was already written on POST
       }
     } catch (err) {
       console.warn('[Onboarding] Failed to confirm lodestone:', err)

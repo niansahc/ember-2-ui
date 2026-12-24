@@ -1,5 +1,5 @@
 /**
- * Settings — full-page tabbed settings panel.
+ * Settings: full-page tabbed settings panel.
  *
  * Tabs: General, Security, Memory, Features, About (+ Developer when dev mode is on).
  * Wrapped in React.memo because App.jsx re-renders often (modal state, streaming)
@@ -62,7 +62,7 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
 }
 
-// Cloud models by provider — hardcoded copy of CLOUD_MODELS from backend config.py.
+// Cloud models by provider, hardcoded copy of CLOUD_MODELS from backend config.py.
 // If G adds new models, this list must be updated manually to match.
 const CLOUD_MODELS = {
   anthropic: [
@@ -82,7 +82,7 @@ const PROVIDERS = [
   { id: 'openai', name: 'OpenAI' },
 ]
 
-// Disk encryption docs links — official vendor docs only, routed by the
+// Disk encryption docs links, official vendor docs only, routed by the
 // `method` field (preferred) or `platform` field (fallback) from
 // GET /v1/system/disk-encryption.
 const DISK_ENCRYPTION_DOCS = {
@@ -103,11 +103,11 @@ const PLATFORM_TO_METHOD = {
   linux: 'luks',
 }
 
-// Tab definitions — icon is an SVG path rendered inline in the tab bar.
+// Tab definitions: icon is an SVG path rendered inline in the tab bar.
 // Order here = order in the UI. Developer tab is added dynamically when devMode is true.
 const TABS = [
   { id: 'general', label: 'General', icon: 'M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z' },
-  // Appearance tab — four swatch-style squares hint at the theme-picker grid inside.
+  // Appearance tab: four swatch-style squares hint at the theme-picker grid inside.
   { id: 'appearance', label: 'Appearance', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
   { id: 'security', label: 'Security', icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' },
   { id: 'memory', label: 'Memory', icon: 'M21 5c0-1.1-4-2-9-2S3 3.9 3 5m18 0v14c0 1.1-4 2-9 2s-9-.9-9-2V5m18 0c0 1.1-4 2-9 2s-9-.9-9-2m18 7c0 1.1-4 2-9 2s-9-.9-9-2' },
@@ -146,7 +146,7 @@ export default memo(function Settings({
   // Split generation host (ember-2 #170): null means no split is configured
   // and text generation falls back to `available` (localModels), same as
   // before this feature existed. Presence of the key on the /model response
-  // is the signal, not array length — an empty generation_available still
+  // is the signal, not array length: an empty generation_available still
   // means "split is active, host reports zero models."
   const [generationAvailable, setGenerationAvailable] = useState(null)
   const [generationHost, setGenerationHost] = useState(null)
@@ -239,7 +239,7 @@ export default memo(function Settings({
       if (data.available && data.available.length > 0) {
         setLocalModels(data.available)
       }
-      // Split generation host (#170) — key presence, not truthiness, is
+      // Split generation host (#170): key presence, not truthiness, is
       // the signal. An absent key must reproduce today's behavior exactly.
       if ('generation_available' in data) {
         setGenerationAvailable(data.generation_available)
@@ -250,7 +250,7 @@ export default memo(function Settings({
       // Deliberately no vision handling here. /model used to be read for a
       // `vision_model` field, which forced visionEnabled true and raced
       // loadPreferences() below. The backend never actually sent that field,
-      // so the branch was dead — but it was a second writer to state that
+      // so the branch was dead, but it was a second writer to state that
       // preferences now owns outright. Removed with issue #131; if /model
       // ever starts returning vision_model, it still must not win here.
       setModelsStatus('ready')
@@ -298,7 +298,7 @@ export default memo(function Settings({
         // Vision (issue #131). Preferences is the source of truth; the old
         // localStorage keys are only a seed for users upgrading from the
         // localStorage-only build. When prefs carries neither vision key we
-        // push the local values up once — see visionSettings.js for why we
+        // push the local values up once; see visionSettings.js for why we
         // leave the localStorage keys in place rather than deleting them.
         const vision = resolveVisionSettings(prefs, readLegacyVisionSettings())
         setVisionEnabled(vision.enabled)
@@ -313,7 +313,7 @@ export default memo(function Settings({
     }
     loadPreferences()
 
-    // Device security — disk encryption status. Independent fetch so a
+    // Device security: disk encryption status. Independent fetch so a
     // slow/unavailable endpoint does not block the rest of Settings load.
     async function loadDiskEncryption() {
       const result = await getDiskEncryption()
@@ -322,7 +322,7 @@ export default memo(function Settings({
     loadDiskEncryption()
 
     // Developer status and lodestone are deferred to their own useEffects
-    // below — they only fetch when the relevant tab is selected. This
+    // below: they only fetch when the relevant tab is selected. This
     // avoids 2 unnecessary API calls when the user opens Settings to a
     // different tab (the common case).
 
@@ -378,13 +378,13 @@ export default memo(function Settings({
     if (!result.ok) setThinkingError(result.error)
   }
 
-  // Deferred: vault storage stats — only fetched when Memory tab is active.
+  // Deferred: vault storage stats, only fetched when Memory tab is active.
   useEffect(() => {
     if (!isOpen || activeTab !== 'memory') return
     getVaultStorage().then((data) => { if (data) setVaultStorage(data) }).catch(() => {})
   }, [isOpen, activeTab])
 
-  // Deferred: lodestone records — only fetched when Memory tab is active.
+  // Deferred: lodestone records, only fetched when Memory tab is active.
   // Saves one API call when opening Settings to any other tab.
   useEffect(() => {
     if (!isOpen || activeTab !== 'memory') return
@@ -405,7 +405,7 @@ export default memo(function Settings({
     return () => { ignore = true }
   }, [isOpen, activeTab])
 
-  // Deferred: developer status — only fetched when Developer tab is active
+  // Deferred: developer status, only fetched when Developer tab is active
   // or on initial open (for the header badge). The badge needs devMode on
   // first open, so we fetch once on open, then re-fetch on tab switch.
   useEffect(() => {
@@ -530,7 +530,7 @@ export default memo(function Settings({
 
   const thinkingView = deriveThinkingView(thinking)
 
-  // Vision runs local only — always read `available` (localModels), even
+  // Vision runs local only: always read `available` (localModels), even
   // when a split generation host is configured.
   const visionModels = localModels.filter(
     (m) => m.toLowerCase().includes('vision') || m.toLowerCase().includes('llava'),
@@ -562,7 +562,7 @@ export default memo(function Settings({
           </button>
         </div>
 
-        {/* Tab bar — horizontal on mobile, left rail on desktop */}
+        {/* Tab bar: horizontal on mobile, left rail on desktop */}
         <nav className="settings-tabs" role="tablist" aria-label="Settings sections">
           {TABS.map((tab) => (
             <button
@@ -706,7 +706,7 @@ export default memo(function Settings({
                 </div>
               )}
 
-              {/* Think before replying — under the model picker because support
+              {/* Think before replying: under the model picker because support
                   depends on the active model. Hint/disabled come from
                   deriveThinkingView; save failures roll back and show inline. */}
               <div className={`settings-row${thinkingView.disabled ? ' settings-row-disabled' : ''}`} aria-disabled={thinkingView.disabled}>
@@ -1355,7 +1355,7 @@ export default memo(function Settings({
                 </label>
               </div>
 
-              {/* Ask-first toggle — re-enabled in v0.17 once the ADR-034
+              {/* Ask-first toggle: re-enabled in v0.17 once the ADR-034
                   classifier shipped on the backend. When web search is off
                   the row stays disabled (the question doesn't apply). */}
               <div

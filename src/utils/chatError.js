@@ -1,5 +1,5 @@
 /**
- * chatError — turns a failed API call into something Ember would actually say.
+ * chatError: turns a failed API call into something Ember would actually say.
  *
  * This module exists because of a real incident: the model server stopped
  * overnight after an update, the FastAPI backend stayed up and kept answering
