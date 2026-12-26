@@ -36,6 +36,7 @@ test.describe('Ask-First Toggle', () => {
     const featuresTab = page.locator('.settings-tab', { hasText: 'Features' })
     await featuresTab.click()
 
+    await expect(page.locator('label[aria-label="Toggle web search"] input')).toBeEnabled()
     const toggleInput = page.locator('label[aria-label="Toggle autonomous web search"] input')
     await expect(toggleInput).toBeDisabled()
   })
@@ -175,6 +176,7 @@ test.describe('Ask-First Toggle', () => {
     await featuresTab.click()
 
     const row = page.locator('.settings-row-nested', { has: page.locator('label[aria-label="Toggle autonomous web search"]') })
+    await expect(page.locator('label[aria-label="Toggle web search"] input')).toBeEnabled()
     await expect(row).toHaveAttribute('aria-disabled', 'true')
   })
 

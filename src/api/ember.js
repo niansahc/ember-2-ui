@@ -645,6 +645,22 @@ export async function getPreferences() {
   }
 }
 
+/**
+ * Strict variant for Settings: throws on a non-2xx, a network error, or no
+ * answer within timeoutMs, because {} is also what a new vault returns.
+ */
+export async function getPreferencesStrict({ timeoutMs = 8000 } = {}) {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+  try {
+    const res = await fetch(`${API_URL}/preferences`, { headers: authHeaders(), signal: ctrl.signal })
+    if (!res.ok) throw new Error(`API error ${res.status}`)
+    return await res.json()
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** Partial-update preferences (PATCH merge). Returns {} on failure. */
 export async function updatePreferences(updates) {
   try {

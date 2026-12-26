@@ -66,6 +66,7 @@ test.describe('Vision Settings Persistence', () => {
     await mockBootstrap(page, { preferences: { vision_enabled: false } })
     await openFeaturesTab(page)
 
+    await expect(visionToggle(page)).toBeEnabled()
     await expect(visionToggle(page)).not.toBeChecked()
     // The nested model row is conditional on visionEnabled.
     await expect(visionSelect(page)).toHaveCount(0)
@@ -139,6 +140,7 @@ test.describe('Vision Settings Persistence', () => {
       model: MODELS_WITH_VISION,
     })
     await openFeaturesTab(page)
+    await expect(visionToggle(page)).toBeEnabled()
 
     await Promise.all([
       page.waitForRequest(
@@ -197,6 +199,7 @@ test.describe('Vision Settings Persistence', () => {
     await openFeaturesTab(page)
 
     // Rendered from the legacy values...
+    await expect(visionToggle(page)).toBeEnabled()
     await expect(visionToggle(page)).not.toBeChecked()
     // ...and pushed up to the vault in a single write carrying both keys.
     await expect.poll(() => patchBodies.length).toBe(1)

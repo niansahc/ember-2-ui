@@ -146,7 +146,9 @@ test.describe('Thinking toggle: writes', () => {
         : route.fallback())
     await openSettings(page)
     await page.locator('.settings-tab', { hasText: 'Features' }).click()
-    await page.locator('label[aria-label="Toggle deviation detection"] input').evaluate((el) => el.click())
+    const deviation = page.locator('label[aria-label="Toggle deviation detection"] input')
+    await expect(deviation).toBeEnabled()
+    await deviation.evaluate((el) => el.click())
     await expect.poll(() => prefsWrites).toEqual(['PATCH'])
   })
 

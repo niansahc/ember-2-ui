@@ -9,6 +9,10 @@
 // Approved by Chas. Do not paraphrase.
 export const GENERATION_HOST_HINT = 'These models run on another computer.'
 
+export const PREFERENCES_COPY = {
+  loadError: "Couldn't load this setting.",
+}
+
 export const MODEL_LIST_COPY = {
   error: "Couldn't load models.",
   retry: 'Try again',
