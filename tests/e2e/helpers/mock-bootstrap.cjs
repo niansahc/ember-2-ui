@@ -86,6 +86,8 @@ async function mockBootstrap(page, overrides = {}) {
     // must register its own /v1/preferences route omitting these two keys.
     vision_enabled: true,
     vision_model: 'llama3.2-vision:11b',
+    // The backend always returns this key; without it the Settings row is disabled.
+    context_length: null,
     // Identity drives the personalized-greeting name extraction in Chat.jsx.
     // Defaults to null (returning user, no name) so existing tests that
     // didn't stub this field see the same behavior as before. Override via

@@ -42,6 +42,7 @@ import {
   toggleThinking,
 } from '../../utils/thinkingSettings.js'
 import { deriveModelListView } from '../../utils/modelListView.js'
+import { contextLengthView, contextLengthPatchValue } from '../../utils/contextLength.js'
 import {
   CONVERSATIONAL_STYLES,
   GENERATION_HOST_HINT,
@@ -195,7 +196,12 @@ export default memo(function Settings({
   // ── Features tab state ──
   const [deviationEnabled, setDeviationEnabled] = useState(false)
   const [webSearchAutonomous, setWebSearchAutonomous] = useState(false)
-  const [contextLength, setContextLength] = useState(8192)
+  // undefined until preferences load, which keeps the row disabled.
+  const [contextLength, setContextLength] = useState(undefined)
+  const [contextLengthDefault, setContextLengthDefault] = useState(null)
+  // The default belongs to the active model, so a late GET /model reply for an
+  // earlier one is dropped. Not modelsSeq, which also owns the list status.
+  const contextDefaultSeq = useRef(0)
 
   // ── Lodestone panel state (Memory tab) ──
   const [lodestoneRecords, setLodestoneRecords] = useState([])
@@ -223,10 +229,15 @@ export default memo(function Settings({
   // request must not invent models (ADR 0003).
   async function loadModels() {
     const seq = ++modelsSeq.current
+    const defaultSeq = ++contextDefaultSeq.current
+    setContextLengthDefault(null)
     setModelsStatus('loading')
     try {
       const data = await getModelStrict()
       if (seq !== modelsSeq.current) return
+      if (defaultSeq === contextDefaultSeq.current) {
+        setContextLengthDefault(data.context_length_default ?? null)
+      }
       if (data.model) {
         setCurrentModel(data.model)
         // Set tab based on current model
@@ -292,7 +303,7 @@ export default memo(function Settings({
         setDeviationEnabled(prefs.deviation_enabled || false)
         setWebSearch(prefs.web_search !== false)
         setWebSearchAutonomous(prefs.web_search_autonomous || false)
-        if (prefs.context_length) setContextLength(prefs.context_length)
+        setContextLength(prefs.context_length)
         setSecurityPinSet(pinStatus.pin_set)
 
         // Vision (issue #131). Preferences is the source of truth; the old
@@ -435,6 +446,8 @@ export default memo(function Settings({
   }, [isOpen])
 
   async function handleSelectModel(modelId) {
+    const defaultSeq = ++contextDefaultSeq.current
+    setContextLengthDefault(null)
     try {
       await realSetModel(modelId)
       // Re-fetch to confirm what the backend is actually running
@@ -442,6 +455,9 @@ export default memo(function Settings({
       const confirmedModel = confirmed.model || modelId
       setCurrentModel(confirmedModel)
       onModelChange?.(confirmedModel)
+      if (defaultSeq === contextDefaultSeq.current) {
+        setContextLengthDefault(confirmed.context_length_default ?? null)
+      }
     } catch {
       console.warn('[Settings] Failed to switch model')
     }
@@ -543,6 +559,7 @@ export default memo(function Settings({
   )
 
   const modelListView = deriveModelListView({ status: modelsStatus, models: textModels })
+  const contextRow = contextLengthView(contextLength, contextLengthDefault)
 
   return (
     <>
@@ -1450,26 +1467,23 @@ export default memo(function Settings({
                 <div className="settings-row-info">
                   <span className="settings-row-label">Context length</span>
                   <span className="settings-row-hint">
-                    Max tokens Ollama uses for context. Higher values use more VRAM. Default: 16384.
+                    Max tokens Ollama uses for context. Higher values use more VRAM.
                   </span>
                 </div>
                 <select
                   className="settings-select"
-                  value={contextLength}
+                  value={contextRow.value}
+                  disabled={contextRow.disabled}
                   onChange={(e) => {
-                    const val = Number(e.target.value)
+                    const val = contextLengthPatchValue(e.target.value)
                     setContextLength(val)
                     updatePreferences({ context_length: val })
                   }}
                   aria-label="Context length tokens"
                 >
-                  <option value="2048">2048</option>
-                  <option value="4096">4096</option>
-                  <option value="8192">8192</option>
-                  <option value="16384">16384</option>
-                  <option value="32768">32768</option>
-                  <option value="65536">65536</option>
-                  <option value="131072">131072</option>
+                  {contextRow.options.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
                 </select>
               </div>
 
