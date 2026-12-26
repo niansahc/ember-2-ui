@@ -51,6 +51,9 @@ async function setup(page) {
   return state
 }
 
+const nextModelReply = (page) =>
+  page.waitForResponse((r) => isBareModel(r.request()) && r.request().method() === 'GET')
+
 /** Holds the next GET /model. release() resolves once the page has handled the reply. */
 function holdNextGet(page, state) {
   const held = gate()
@@ -58,16 +61,13 @@ function holdNextGet(page, state) {
   return {
     arrived: () => expect.poll(() => held.arrived).toBe(true),
     async release() {
-      const response = page.waitForResponse((r) => isBareModel(r.request()) && r.request().method() === 'GET')
+      const response = nextModelReply(page)
       held.release()
       await (await response).finished()
       await page.evaluate(() => new Promise((r) => setTimeout(r, 100)))
     },
   }
 }
-
-const confirmedSwitch = (page) =>
-  page.waitForResponse((r) => isBareModel(r.request()) && r.request().method() === 'GET')
 
 test.describe('Model reply order', () => {
   test('two switches, first reply last: the second model stays', async ({ page }) => {
@@ -78,7 +78,7 @@ test.describe('Model reply order', () => {
     const late = holdNextGet(page, state)
     await item(page, 'llama3.2:3b').click()
     await late.arrived()
-    const confirmed = confirmedSwitch(page)
+    const confirmed = nextModelReply(page)
     await item(page, 'qwen3:8b').click()
     await (await confirmed).finished()
     await late.release()
@@ -112,7 +112,7 @@ test.describe('Model reply order', () => {
     await late.arrived()
 
     await page.locator('.model-tab', { hasText: 'Cloud' }).click()
-    const confirmed = confirmedSwitch(page)
+    const confirmed = nextModelReply(page)
     await item(page, CLOUD.name).click()
     await (await confirmed).finished()
     await late.release()
@@ -170,7 +170,7 @@ test.describe('Model reply order', () => {
 
     state.holdPost['llama3.2:3b'] = gate()
     await item(page, 'llama3.2:3b').click()
-    const confirmed = confirmedSwitch(page)
+    const confirmed = nextModelReply(page)
     await item(page, 'qwen3:8b').click()
     await (await confirmed).finished()
     state.holdPost['llama3.2:3b'].release()

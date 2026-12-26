@@ -118,6 +118,22 @@ const TABS = [
   { id: 'about', label: 'About', icon: 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z M12 16v-4 M12 8h.01' },
 ]
 
+// A toggle backed by a preference: off, disabled and untitled until the
+// preferences load, so a fallback never reads as a saved value.
+function PrefToggle({ label, ready, on, onChange }) {
+  return (
+    <label className="toggle" aria-label={label} title={ready ? (on ? 'Click to disable' : 'Click to enable') : undefined}>
+      <input
+        type="checkbox" role="switch"
+        checked={ready && on}
+        disabled={!ready}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span className="toggle-track" />
+    </label>
+  )
+}
+
 // React.memo prevents re-render when App.jsx re-renders (e.g. modal
 // state changes) but Settings props haven't changed.
 export default memo(function Settings({
@@ -250,13 +266,9 @@ export default memo(function Settings({
       // A later switch owns the model; the list below is still this reply's.
       if (isNewestModel()) {
         applyModelReply(data.model, data)
+        // Set tab based on current model
         if (data.model) {
-          // Set tab based on current model
-          if (data.model.startsWith('claude-') || data.model.startsWith('gpt-')) {
-            setModelTab('cloud')
-          } else {
-            setModelTab('local')
-          }
+          setModelTab(data.model.startsWith('claude-') || data.model.startsWith('gpt-') ? 'cloud' : 'local')
         }
       }
       if (data.available && data.available.length > 0) {
@@ -581,8 +593,9 @@ export default memo(function Settings({
   const prefsFailed = prefsStatus === 'error'
   const prefsHint = (hint) => (prefsFailed ? PREFERENCES_COPY.loadError : hint)
   const prefsRowClass = prefsFailed ? ' settings-row-disabled' : ''
-  const toggleTitle = (on) => (prefsReady ? (on ? 'Click to disable' : 'Click to enable') : undefined)
-  const contextRow = contextLengthView(prefsReady ? contextLength : undefined, contextLengthDefault)
+  const contextRow = prefsReady
+    ? contextLengthView(contextLength, contextLengthDefault)
+    : { value: '', disabled: true, options: [] }
 
   return (
     <>
@@ -930,18 +943,15 @@ export default memo(function Settings({
                   <span className="settings-row-label">Lock on launch</span>
                   <span className="settings-row-hint">{prefsHint('Require PIN when Ember opens')}</span>
                 </div>
-                <label className="toggle" aria-label="Toggle lock on launch" title={toggleTitle(lockOnLaunch)}>
-                  <input
-                    type="checkbox" role="switch"
-                    checked={prefsReady && lockOnLaunch}
-                    disabled={!prefsReady}
-                    onChange={(e) => {
-                      setLockOnLaunch(e.target.checked)
-                      updatePreferences({ lock_on_launch: e.target.checked })
-                    }}
-                  />
-                  <span className="toggle-track" />
-                </label>
+                <PrefToggle
+                  label="Toggle lock on launch"
+                  ready={prefsReady}
+                  on={lockOnLaunch}
+                  onChange={(next) => {
+                    setLockOnLaunch(next)
+                    updatePreferences({ lock_on_launch: next })
+                  }}
+                />
               </div>
 
               <div className={`settings-row${prefsRowClass}`}>
@@ -949,18 +959,15 @@ export default memo(function Settings({
                   <span className="settings-row-label">Lock after idle</span>
                   <span className="settings-row-hint">{prefsHint('Auto-lock after inactivity')}</span>
                 </div>
-                <label className="toggle" aria-label="Toggle idle lock" title={toggleTitle(idleLockEnabled)}>
-                  <input
-                    type="checkbox" role="switch"
-                    checked={prefsReady && idleLockEnabled}
-                    disabled={!prefsReady}
-                    onChange={(e) => {
-                      setIdleLockEnabled(e.target.checked)
-                      updatePreferences({ idle_lock_enabled: e.target.checked })
-                    }}
-                  />
-                  <span className="toggle-track" />
-                </label>
+                <PrefToggle
+                  label="Toggle idle lock"
+                  ready={prefsReady}
+                  on={idleLockEnabled}
+                  onChange={(next) => {
+                    setIdleLockEnabled(next)
+                    updatePreferences({ idle_lock_enabled: next })
+                  }}
+                />
               </div>
 
               {prefsReady && idleLockEnabled && (
@@ -1385,18 +1392,15 @@ export default memo(function Settings({
                   </span>
                   <span className="settings-row-hint">{prefsHint('Enables live web results via SearXNG')}</span>
                 </div>
-                <label className="toggle" aria-label="Toggle web search" title={toggleTitle(webSearch)}>
-                  <input
-                    type="checkbox" role="switch"
-                    checked={prefsReady && webSearch}
-                    disabled={!prefsReady}
-                    onChange={(e) => {
-                      setWebSearch(e.target.checked)
-                      updatePreferences({ web_search: e.target.checked })
-                    }}
-                  />
-                  <span className="toggle-track" />
-                </label>
+                <PrefToggle
+                  label="Toggle web search"
+                  ready={prefsReady}
+                  on={webSearch}
+                  onChange={(next) => {
+                    setWebSearch(next)
+                    updatePreferences({ web_search: next })
+                  }}
+                />
               </div>
 
               {/* Ask-first toggle: re-enabled in v0.17 once the ADR-034
@@ -1449,18 +1453,15 @@ export default memo(function Settings({
                   <span className="settings-row-label">Can Ember see images?</span>
                   <span className="settings-row-hint">{prefsHint('Enables image analysis in chat')}</span>
                 </div>
-                <label className="toggle" aria-label="Toggle vision model" title={toggleTitle(visionEnabled)}>
-                  <input
-                    type="checkbox" role="switch"
-                    checked={prefsReady && visionEnabled}
-                    disabled={!prefsReady}
-                    onChange={(e) => {
-                      setVisionEnabled(e.target.checked)
-                      updatePreferences({ vision_enabled: e.target.checked })
-                    }}
-                  />
-                  <span className="toggle-track" />
-                </label>
+                <PrefToggle
+                  label="Toggle vision model"
+                  ready={prefsReady}
+                  on={visionEnabled}
+                  onChange={(next) => {
+                    setVisionEnabled(next)
+                    updatePreferences({ vision_enabled: next })
+                  }}
+                />
               </div>
 
               {prefsReady && visionEnabled && (
@@ -1511,7 +1512,7 @@ export default memo(function Settings({
                   }}
                   aria-label="Context length tokens"
                 >
-                  {prefsReady && contextRow.options.map((o) => (
+                  {contextRow.options.map((o) => (
                     <option key={o.value} value={o.value}>{o.label}</option>
                   ))}
                 </select>
@@ -1534,18 +1535,15 @@ export default memo(function Settings({
                   </span>
                   {prefsFailed && <span className="settings-row-hint">{PREFERENCES_COPY.loadError}</span>}
                 </div>
-                <label className="toggle" aria-label="Toggle deviation detection" title={toggleTitle(deviationEnabled)}>
-                  <input
-                    type="checkbox" role="switch"
-                    checked={prefsReady && deviationEnabled}
-                    disabled={!prefsReady}
-                    onChange={(e) => {
-                      setDeviationEnabled(e.target.checked)
-                      updatePreferences({ deviation_enabled: e.target.checked })
-                    }}
-                  />
-                  <span className="toggle-track" />
-                </label>
+                <PrefToggle
+                  label="Toggle deviation detection"
+                  ready={prefsReady}
+                  on={deviationEnabled}
+                  onChange={(next) => {
+                    setDeviationEnabled(next)
+                    updatePreferences({ deviation_enabled: next })
+                  }}
+                />
               </div>
 
             </div>
