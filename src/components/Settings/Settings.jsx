@@ -43,6 +43,7 @@ import {
 } from '../../utils/thinkingSettings.js'
 import { deriveModelListView } from '../../utils/modelListView.js'
 import { contextLengthView, contextLengthPatchValue } from '../../utils/contextLength.js'
+import { claimModelReply } from '../../utils/modelReplyOrder.js'
 import {
   CONVERSATIONAL_STYLES,
   GENERATION_HOST_HINT,
@@ -199,9 +200,6 @@ export default memo(function Settings({
   // undefined until preferences load, which keeps the row disabled.
   const [contextLength, setContextLength] = useState(undefined)
   const [contextLengthDefault, setContextLengthDefault] = useState(null)
-  // The default belongs to the active model, so a late GET /model reply for an
-  // earlier one is dropped. Not modelsSeq, which also owns the list status.
-  const contextDefaultSeq = useRef(0)
 
   // ── Lodestone panel state (Memory tab) ──
   const [lodestoneRecords, setLodestoneRecords] = useState([])
@@ -224,14 +222,13 @@ export default memo(function Settings({
     }
   }, [isOpen, initialTab])
 
-  // Call before requesting /model: clears the default and returns the function
-  // that applies the reply, unless a newer request has started since.
-  function beginContextDefault() {
-    const seq = ++contextDefaultSeq.current
-    setContextLengthDefault(null)
-    return (data) => {
-      if (seq === contextDefaultSeq.current) setContextLengthDefault(data.context_length_default ?? null)
-    }
+  // The current model, its context default and the header always come from the
+  // same reply.
+  function applyModelReply(model, data) {
+    setContextLengthDefault(data.context_length_default ?? null)
+    if (!model) return
+    setCurrentModel(model)
+    onModelChange?.(model)
   }
 
   // Model list. Throws-and-times-out via getModelStrict so a dead or hung
@@ -239,19 +236,22 @@ export default memo(function Settings({
   // request must not invent models (ADR 0003).
   async function loadModels() {
     const seq = ++modelsSeq.current
-    const applyContextDefault = beginContextDefault()
+    const isNewestModel = claimModelReply()
+    setContextLengthDefault(null)
     setModelsStatus('loading')
     try {
       const data = await getModelStrict()
       if (seq !== modelsSeq.current) return
-      applyContextDefault(data)
-      if (data.model) {
-        setCurrentModel(data.model)
-        // Set tab based on current model
-        if (data.model.startsWith('claude-') || data.model.startsWith('gpt-')) {
-          setModelTab('cloud')
-        } else {
-          setModelTab('local')
+      // A later switch owns the model; the list below is still this reply's.
+      if (isNewestModel()) {
+        applyModelReply(data.model, data)
+        if (data.model) {
+          // Set tab based on current model
+          if (data.model.startsWith('claude-') || data.model.startsWith('gpt-')) {
+            setModelTab('cloud')
+          } else {
+            setModelTab('local')
+          }
         }
       }
       if (data.available && data.available.length > 0) {
@@ -453,15 +453,13 @@ export default memo(function Settings({
   }, [isOpen])
 
   async function handleSelectModel(modelId) {
-    const applyContextDefault = beginContextDefault()
+    setContextLengthDefault(null)
     try {
       await realSetModel(modelId)
       // Re-fetch to confirm what the backend is actually running
+      const isNewestModel = claimModelReply()
       const confirmed = await realGetModel()
-      const confirmedModel = confirmed.model || modelId
-      setCurrentModel(confirmedModel)
-      onModelChange?.(confirmedModel)
-      applyContextDefault(confirmed)
+      if (isNewestModel()) applyModelReply(confirmed.model || modelId, confirmed)
     } catch {
       console.warn('[Settings] Failed to switch model')
     }

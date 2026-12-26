@@ -19,6 +19,7 @@ import ServiceStatus from './components/ServiceStatus/ServiceStatus.jsx'
 import Onboarding from './components/Onboarding/Onboarding.jsx'
 import { Search, GitBranch, Database, Flame, X, MoreVertical } from 'lucide-react'
 import { getModel as realGetModel, getPinStatus, getPreferences, updatePreferences, getDeveloperStatus } from './api/ember.js'
+import { claimModelReply } from './utils/modelReplyOrder.js'
 import { useChat } from './hooks/useChat.js'
 import { parseEmberTimestamp } from './utils/parseTimestamp.js'
 import { isValidConversationId } from './utils/conversationId.js'
@@ -603,7 +604,8 @@ export default function App() {
           setSettingsOpen(false)
           setSettingsInitialTab(null)
           // re-fetch model and feature prefs in case they changed in Settings
-          realGetModel().then((data) => { if (data.model) setModel(data.model) }).catch(() => {})
+          const isNewestModel = claimModelReply()
+          realGetModel().then((data) => { if (data.model && isNewestModel()) setModel(data.model) }).catch(() => {})
           getPreferences().then((prefs) => {
             setWebSearchOn(prefs.web_search !== false)
             setDeviationOn(prefs.deviation_enabled || false)
