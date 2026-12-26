@@ -16,7 +16,7 @@ import {
   getProviderKey,
   setProviderKey,
   deleteProviderKey,
-  getPreferences,
+  getPreferencesStrict,
   updatePreferences,
   getThinking,
   setThinking,
@@ -43,10 +43,12 @@ import {
 } from '../../utils/thinkingSettings.js'
 import { deriveModelListView } from '../../utils/modelListView.js'
 import { contextLengthView, contextLengthPatchValue } from '../../utils/contextLength.js'
+import { claimModelReply } from '../../utils/modelReplyOrder.js'
 import {
   CONVERSATIONAL_STYLES,
   GENERATION_HOST_HINT,
   MODEL_LIST_COPY,
+  PREFERENCES_COPY,
 } from '../../utils/settingsCopy.js'
 import { useAppearance } from '../../contexts/AppearanceContext.jsx'
 import StylePackPicker from './StylePackPicker.jsx'
@@ -116,6 +118,22 @@ const TABS = [
   { id: 'about', label: 'About', icon: 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z M12 16v-4 M12 8h.01' },
 ]
 
+// A toggle backed by a preference: off, disabled and untitled until the
+// preferences load, so a fallback never reads as a saved value.
+function PrefToggle({ label, ready, on, onChange }) {
+  return (
+    <label className="toggle" aria-label={label} title={ready ? (on ? 'Click to disable' : 'Click to enable') : undefined}>
+      <input
+        type="checkbox" role="switch"
+        checked={ready && on}
+        disabled={!ready}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span className="toggle-track" />
+    </label>
+  )
+}
+
 // React.memo prevents re-render when App.jsx re-renders (e.g. modal
 // state changes) but Settings props haven't changed.
 export default memo(function Settings({
@@ -133,6 +151,10 @@ export default memo(function Settings({
   } = useAppearance()
   const modalRef = useModal(isOpen, onClose)
   const [activeTab, setActiveTab] = useState(initialTab || 'general')
+
+  // 'loading' | 'error' | 'ready', for every row backed by preferences. Until
+  // 'ready' the values below are fallbacks, so no row shows them.
+  const [prefsStatus, setPrefsStatus] = useState('loading')
 
   // ── General tab state ──
   const [webSearch, setWebSearch] = useState(true)
@@ -196,12 +218,9 @@ export default memo(function Settings({
   // ── Features tab state ──
   const [deviationEnabled, setDeviationEnabled] = useState(false)
   const [webSearchAutonomous, setWebSearchAutonomous] = useState(false)
-  // undefined until preferences load, which keeps the row disabled.
+  // undefined when the backend sends none, which keeps the row disabled.
   const [contextLength, setContextLength] = useState(undefined)
   const [contextLengthDefault, setContextLengthDefault] = useState(null)
-  // The default belongs to the active model, so a late GET /model reply for an
-  // earlier one is dropped. Not modelsSeq, which also owns the list status.
-  const contextDefaultSeq = useRef(0)
 
   // ── Lodestone panel state (Memory tab) ──
   const [lodestoneRecords, setLodestoneRecords] = useState([])
@@ -224,14 +243,13 @@ export default memo(function Settings({
     }
   }, [isOpen, initialTab])
 
-  // Call before requesting /model: clears the default and returns the function
-  // that applies the reply, unless a newer request has started since.
-  function beginContextDefault() {
-    const seq = ++contextDefaultSeq.current
-    setContextLengthDefault(null)
-    return (data) => {
-      if (seq === contextDefaultSeq.current) setContextLengthDefault(data.context_length_default ?? null)
-    }
+  // The current model, its context default and the header always come from the
+  // same reply.
+  function applyModelReply(model, data) {
+    setContextLengthDefault(data.context_length_default ?? null)
+    if (!model) return
+    setCurrentModel(model)
+    onModelChange?.(model)
   }
 
   // Model list. Throws-and-times-out via getModelStrict so a dead or hung
@@ -239,19 +257,18 @@ export default memo(function Settings({
   // request must not invent models (ADR 0003).
   async function loadModels() {
     const seq = ++modelsSeq.current
-    const applyContextDefault = beginContextDefault()
+    const isNewestModel = claimModelReply()
+    setContextLengthDefault(null)
     setModelsStatus('loading')
     try {
       const data = await getModelStrict()
       if (seq !== modelsSeq.current) return
-      applyContextDefault(data)
-      if (data.model) {
-        setCurrentModel(data.model)
+      // A later switch owns the model; the list below is still this reply's.
+      if (isNewestModel()) {
+        applyModelReply(data.model, data)
         // Set tab based on current model
-        if (data.model.startsWith('claude-') || data.model.startsWith('gpt-')) {
-          setModelTab('cloud')
-        } else {
-          setModelTab('local')
+        if (data.model) {
+          setModelTab(data.model.startsWith('claude-') || data.model.startsWith('gpt-') ? 'cloud' : 'local')
         }
       }
       if (data.available && data.available.length > 0) {
@@ -298,10 +315,19 @@ export default memo(function Settings({
     }
     checkProviders()
 
+    // Separate from preferences, so a failed load there does not read as
+    // "no PIN".
+    async function loadPinStatus() {
+      const pinStatus = await getPinStatus()
+      if (!ignore) setSecurityPinSet(pinStatus.pin_set)
+    }
+    loadPinStatus()
+
     // Load conversational style preference
     async function loadPreferences() {
+      setPrefsStatus('loading')
       try {
-        const [prefs, pinStatus] = await Promise.all([getPreferences(), getPinStatus()])
+        const prefs = await getPreferencesStrict()
         if (ignore) return
         if (prefs.conversational_style) setTone(prefs.conversational_style)
         setLockOnLaunch(prefs.lock_on_launch || false)
@@ -311,7 +337,6 @@ export default memo(function Settings({
         setWebSearch(prefs.web_search !== false)
         setWebSearchAutonomous(prefs.web_search_autonomous || false)
         setContextLength(prefs.context_length)
-        setSecurityPinSet(pinStatus.pin_set)
 
         // Vision (issue #131). Preferences is the source of truth; the old
         // localStorage keys are only a seed for users upgrading from the
@@ -327,7 +352,10 @@ export default memo(function Settings({
             vision_model: vision.model,
           })
         }
-      } catch {}
+        setPrefsStatus('ready')
+      } catch {
+        if (!ignore) setPrefsStatus('error')
+      }
     }
     loadPreferences()
 
@@ -453,15 +481,13 @@ export default memo(function Settings({
   }, [isOpen])
 
   async function handleSelectModel(modelId) {
-    const applyContextDefault = beginContextDefault()
+    setContextLengthDefault(null)
     try {
       await realSetModel(modelId)
       // Re-fetch to confirm what the backend is actually running
+      const isNewestModel = claimModelReply()
       const confirmed = await realGetModel()
-      const confirmedModel = confirmed.model || modelId
-      setCurrentModel(confirmedModel)
-      onModelChange?.(confirmedModel)
-      applyContextDefault(confirmed)
+      if (isNewestModel()) applyModelReply(confirmed.model || modelId, confirmed)
     } catch {
       console.warn('[Settings] Failed to switch model')
     }
@@ -563,7 +589,13 @@ export default memo(function Settings({
   )
 
   const modelListView = deriveModelListView({ status: modelsStatus, models: textModels })
-  const contextRow = contextLengthView(contextLength, contextLengthDefault)
+  const prefsReady = prefsStatus === 'ready'
+  const prefsFailed = prefsStatus === 'error'
+  const prefsHint = (hint) => (prefsFailed ? PREFERENCES_COPY.loadError : hint)
+  const prefsRowClass = prefsFailed ? ' settings-row-disabled' : ''
+  const contextRow = prefsReady
+    ? contextLengthView(contextLength, contextLengthDefault)
+    : { value: '', disabled: true, options: [] }
 
   return (
     <>
@@ -753,22 +785,23 @@ export default memo(function Settings({
 
               <div className="settings-section-label">Conversation</div>
 
-              <div className="settings-style-section">
+              <div className={`settings-style-section${prefsRowClass}`}>
                 <div className="settings-row-info">
                   <span className="settings-row-label">Conversational Style</span>
-                  <span className="settings-row-hint">Controls how Ember responds</span>
+                  <span className="settings-row-hint">{prefsHint('Controls how Ember responds')}</span>
                 </div>
                 <div className="settings-style-options" role="radiogroup" aria-label="Conversational style">
                   {CONVERSATIONAL_STYLES.map((opt) => (
                     <label
                       key={opt.value}
-                      className={`settings-style-option ${tone === opt.value ? 'settings-style-option-active' : ''}`}
+                      className={`settings-style-option ${prefsReady && tone === opt.value ? 'settings-style-option-active' : ''}`}
                     >
                       <input
                         type="radio"
                         name="conversational_style"
                         value={opt.value}
-                        checked={tone === opt.value}
+                        checked={prefsReady && tone === opt.value}
+                        disabled={!prefsReady}
                         onChange={() => {
                           setTone(opt.value)
                           updatePreferences({ conversational_style: opt.value })
@@ -905,43 +938,39 @@ export default memo(function Settings({
             <div id="settings-panel-security" role="tabpanel" className="settings-tab-panel">
               <div className="settings-section-label">PIN Lock</div>
 
-              <div className="settings-row">
+              <div className={`settings-row${prefsRowClass}`}>
                 <div className="settings-row-info">
                   <span className="settings-row-label">Lock on launch</span>
-                  <span className="settings-row-hint">Require PIN when Ember opens</span>
+                  <span className="settings-row-hint">{prefsHint('Require PIN when Ember opens')}</span>
                 </div>
-                <label className="toggle" aria-label="Toggle lock on launch" title={lockOnLaunch ? 'Click to disable' : 'Click to enable'}>
-                  <input
-                    type="checkbox" role="switch"
-                    checked={lockOnLaunch}
-                    onChange={(e) => {
-                      setLockOnLaunch(e.target.checked)
-                      updatePreferences({ lock_on_launch: e.target.checked })
-                    }}
-                  />
-                  <span className="toggle-track" />
-                </label>
+                <PrefToggle
+                  label="Toggle lock on launch"
+                  ready={prefsReady}
+                  on={lockOnLaunch}
+                  onChange={(next) => {
+                    setLockOnLaunch(next)
+                    updatePreferences({ lock_on_launch: next })
+                  }}
+                />
               </div>
 
-              <div className="settings-row">
+              <div className={`settings-row${prefsRowClass}`}>
                 <div className="settings-row-info">
                   <span className="settings-row-label">Lock after idle</span>
-                  <span className="settings-row-hint">Auto-lock after inactivity</span>
+                  <span className="settings-row-hint">{prefsHint('Auto-lock after inactivity')}</span>
                 </div>
-                <label className="toggle" aria-label="Toggle idle lock" title={idleLockEnabled ? 'Click to disable' : 'Click to enable'}>
-                  <input
-                    type="checkbox" role="switch"
-                    checked={idleLockEnabled}
-                    onChange={(e) => {
-                      setIdleLockEnabled(e.target.checked)
-                      updatePreferences({ idle_lock_enabled: e.target.checked })
-                    }}
-                  />
-                  <span className="toggle-track" />
-                </label>
+                <PrefToggle
+                  label="Toggle idle lock"
+                  ready={prefsReady}
+                  on={idleLockEnabled}
+                  onChange={(next) => {
+                    setIdleLockEnabled(next)
+                    updatePreferences({ idle_lock_enabled: next })
+                  }}
+                />
               </div>
 
-              {idleLockEnabled && (
+              {prefsReady && idleLockEnabled && (
                 <div className="settings-row settings-row-nested">
                   <div className="settings-row-info">
                     <span className="settings-row-label">Idle timeout</span>
@@ -1346,7 +1375,7 @@ export default memo(function Settings({
             <div id="settings-panel-features" role="tabpanel" className="settings-tab-panel">
               <div className="settings-section-label">Search</div>
 
-              <div className="settings-row">
+              <div className={`settings-row${prefsRowClass}`}>
                 <div className="settings-row-info">
                   <span className="settings-row-label">
                     Can Ember search the web?
@@ -1361,41 +1390,41 @@ export default memo(function Settings({
                       </span>
                     </button>
                   </span>
-                  <span className="settings-row-hint">Enables live web results via SearXNG</span>
+                  <span className="settings-row-hint">{prefsHint('Enables live web results via SearXNG')}</span>
                 </div>
-                <label className="toggle" aria-label="Toggle web search" title={webSearch ? 'Click to disable' : 'Click to enable'}>
-                  <input
-                    type="checkbox" role="switch"
-                    checked={webSearch}
-                    onChange={(e) => {
-                      setWebSearch(e.target.checked)
-                      updatePreferences({ web_search: e.target.checked })
-                    }}
-                  />
-                  <span className="toggle-track" />
-                </label>
+                <PrefToggle
+                  label="Toggle web search"
+                  ready={prefsReady}
+                  on={webSearch}
+                  onChange={(next) => {
+                    setWebSearch(next)
+                    updatePreferences({ web_search: next })
+                  }}
+                />
               </div>
 
               {/* Ask-first toggle: re-enabled in v0.17 once the ADR-034
                   classifier shipped on the backend. When web search is off
                   the row stays disabled (the question doesn't apply). */}
               <div
-                className={`settings-row settings-row-nested${webSearch ? '' : ' settings-row-disabled'}`}
-                aria-disabled={!webSearch}
+                className={`settings-row settings-row-nested${prefsFailed || (prefsReady && !webSearch) ? ' settings-row-disabled' : ''}`}
+                aria-disabled={!prefsReady || !webSearch}
               >
                 <div className="settings-row-info">
                   <span className="settings-row-label">Search automatically when uncertain</span>
                   <span className="settings-row-hint">
-                    {webSearchAutonomous
+                    {prefsHint(prefsReady && webSearchAutonomous
                       ? 'Ember searches without asking'
-                      : 'Ember will ask before searching'}
+                      : 'Ember will ask before searching')}
                   </span>
                 </div>
                 <label
                   className="toggle"
                   aria-label="Toggle autonomous web search"
                   title={
-                    !webSearch
+                    !prefsReady
+                      ? undefined
+                      : !webSearch
                       ? 'Enable web search to use this'
                       : webSearchAutonomous
                         ? 'Click to require ask-first'
@@ -1404,8 +1433,8 @@ export default memo(function Settings({
                 >
                   <input
                     type="checkbox" role="switch"
-                    checked={webSearchAutonomous}
-                    disabled={!webSearch}
+                    checked={prefsReady && webSearchAutonomous}
+                    disabled={!prefsReady || !webSearch}
                     onChange={(e) => {
                       setWebSearchAutonomous(e.target.checked)
                       updatePreferences({ web_search_autonomous: e.target.checked })
@@ -1419,25 +1448,23 @@ export default memo(function Settings({
 
               <div className="settings-section-label">Vision</div>
 
-              <div className="settings-row">
+              <div className={`settings-row${prefsRowClass}`}>
                 <div className="settings-row-info">
                   <span className="settings-row-label">Can Ember see images?</span>
-                  <span className="settings-row-hint">Enables image analysis in chat</span>
+                  <span className="settings-row-hint">{prefsHint('Enables image analysis in chat')}</span>
                 </div>
-                <label className="toggle" aria-label="Toggle vision model" title={visionEnabled ? 'Click to disable' : 'Click to enable'}>
-                  <input
-                    type="checkbox" role="switch"
-                    checked={visionEnabled}
-                    onChange={(e) => {
-                      setVisionEnabled(e.target.checked)
-                      updatePreferences({ vision_enabled: e.target.checked })
-                    }}
-                  />
-                  <span className="toggle-track" />
-                </label>
+                <PrefToggle
+                  label="Toggle vision model"
+                  ready={prefsReady}
+                  on={visionEnabled}
+                  onChange={(next) => {
+                    setVisionEnabled(next)
+                    updatePreferences({ vision_enabled: next })
+                  }}
+                />
               </div>
 
-              {visionEnabled && (
+              {prefsReady && visionEnabled && (
                 <div className="settings-row settings-row-nested">
                   <div className="settings-row-info">
                     <span className="settings-row-label">Vision model</span>
@@ -1467,11 +1494,11 @@ export default memo(function Settings({
 
               <div className="settings-section-label">Features</div>
 
-              <div className="settings-row">
+              <div className={`settings-row${prefsRowClass}`}>
                 <div className="settings-row-info">
                   <span className="settings-row-label">Context length</span>
                   <span className="settings-row-hint">
-                    Max tokens Ollama uses for context. Higher values use more VRAM.
+                    {prefsHint('Max tokens Ollama uses for context. Higher values use more VRAM.')}
                   </span>
                 </div>
                 <select
@@ -1491,7 +1518,7 @@ export default memo(function Settings({
                 </select>
               </div>
 
-              <div className="settings-row">
+              <div className={`settings-row${prefsRowClass}`}>
                 <div className="settings-row-info">
                   <span className="settings-row-label">
                     Deviation Engine
@@ -1506,18 +1533,17 @@ export default memo(function Settings({
                       </span>
                     </button>
                   </span>
+                  {prefsFailed && <span className="settings-row-hint">{PREFERENCES_COPY.loadError}</span>}
                 </div>
-                <label className="toggle" aria-label="Toggle deviation detection" title={deviationEnabled ? 'Click to disable' : 'Click to enable'}>
-                  <input
-                    type="checkbox" role="switch"
-                    checked={deviationEnabled}
-                    onChange={(e) => {
-                      setDeviationEnabled(e.target.checked)
-                      updatePreferences({ deviation_enabled: e.target.checked })
-                    }}
-                  />
-                  <span className="toggle-track" />
-                </label>
+                <PrefToggle
+                  label="Toggle deviation detection"
+                  ready={prefsReady}
+                  on={deviationEnabled}
+                  onChange={(next) => {
+                    setDeviationEnabled(next)
+                    updatePreferences({ deviation_enabled: next })
+                  }}
+                />
               </div>
 
             </div>

@@ -63,7 +63,7 @@ async function openSettings(page) {
   await expect(page.locator('.settings-tabs')).toBeVisible()
 }
 
-// By text, not accessible name: the tab labels are display:none on mobile.
+// By class and text, so model tabs never match.
 const tab = (page, name) => page.locator('.settings-tab', { hasText: name })
 const closeSettings = (page) => page.getByLabel('Close settings').click()
 const modelReply = (page) =>

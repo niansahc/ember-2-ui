@@ -316,22 +316,26 @@ export async function getModel() {
   }
 }
 
-/**
- * Strict variant for the Settings model list: throws on a non-2xx, a network
- * error, or no answer within timeoutMs, so the UI can show an error state
- * instead of waiting forever. getModel() above stays soft for callers that
- * only want a best-effort name.
- */
-export async function getModelStrict({ timeoutMs = 8000 } = {}) {
+// Throws on a non-2xx, a network error, or no answer within timeoutMs.
+async function fetchJsonStrict(url, { timeoutMs = 8000 } = {}) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
   try {
-    const res = await fetch('/model', { headers: authHeaders(), signal: ctrl.signal })
+    const res = await fetch(url, { headers: authHeaders(), signal: ctrl.signal })
     if (!res.ok) throw new Error(`API error ${res.status}`)
     return await res.json()
   } finally {
     clearTimeout(timer)
   }
+}
+
+/**
+ * Strict variant for the Settings model list, so the UI can show an error state
+ * instead of waiting forever. getModel() above stays soft for callers that
+ * only want a best-effort name.
+ */
+export function getModelStrict(options) {
+  return fetchJsonStrict('/model', options)
 }
 
 /** Switch the active model. Hits /model (Ember-native, not /v1). */
@@ -643,6 +647,11 @@ export async function getPreferences() {
   } catch {
     return {}
   }
+}
+
+/** Strict variant for Settings, because {} is also what a new vault returns. */
+export function getPreferencesStrict(options) {
+  return fetchJsonStrict(`${API_URL}/preferences`, options)
 }
 
 /** Partial-update preferences (PATCH merge). Returns {} on failure. */
