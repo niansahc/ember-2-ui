@@ -1045,11 +1045,18 @@
     overflow-x: auto;
   }
 
+  /* Hidden from view only: the label is still the tab's accessible name. */
   .settings-tab-label {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .settings-tab {
+    position: relative; /* keeps the hidden label inside its own tab */
     padding: 0.65rem 0.75rem;
   }
 }
