@@ -224,20 +224,27 @@ export default memo(function Settings({
     }
   }, [isOpen, initialTab])
 
+  // Call before requesting /model: clears the default and returns the function
+  // that applies the reply, unless a newer request has started since.
+  function beginContextDefault() {
+    const seq = ++contextDefaultSeq.current
+    setContextLengthDefault(null)
+    return (data) => {
+      if (seq === contextDefaultSeq.current) setContextLengthDefault(data.context_length_default ?? null)
+    }
+  }
+
   // Model list. Throws-and-times-out via getModelStrict so a dead or hung
   // /model lands in an error state with a retry. No mock fallback: a failed
   // request must not invent models (ADR 0003).
   async function loadModels() {
     const seq = ++modelsSeq.current
-    const defaultSeq = ++contextDefaultSeq.current
-    setContextLengthDefault(null)
+    const applyContextDefault = beginContextDefault()
     setModelsStatus('loading')
     try {
       const data = await getModelStrict()
       if (seq !== modelsSeq.current) return
-      if (defaultSeq === contextDefaultSeq.current) {
-        setContextLengthDefault(data.context_length_default ?? null)
-      }
+      applyContextDefault(data)
       if (data.model) {
         setCurrentModel(data.model)
         // Set tab based on current model
@@ -446,8 +453,7 @@ export default memo(function Settings({
   }, [isOpen])
 
   async function handleSelectModel(modelId) {
-    const defaultSeq = ++contextDefaultSeq.current
-    setContextLengthDefault(null)
+    const applyContextDefault = beginContextDefault()
     try {
       await realSetModel(modelId)
       // Re-fetch to confirm what the backend is actually running
@@ -455,9 +461,7 @@ export default memo(function Settings({
       const confirmedModel = confirmed.model || modelId
       setCurrentModel(confirmedModel)
       onModelChange?.(confirmedModel)
-      if (defaultSeq === contextDefaultSeq.current) {
-        setContextLengthDefault(confirmed.context_length_default ?? null)
-      }
+      applyContextDefault(confirmed)
     } catch {
       console.warn('[Settings] Failed to switch model')
     }

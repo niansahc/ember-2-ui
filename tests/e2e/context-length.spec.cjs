@@ -65,7 +65,9 @@ async function openSettings(page) {
 
 // By text, not accessible name: the tab labels are display:none on mobile.
 const tab = (page, name) => page.locator('.settings-tab', { hasText: name })
-const closeSettings = (page) => page.locator('[aria-label="Close settings"], .settings-close-btn').first().click()
+const closeSettings = (page) => page.getByLabel('Close settings').click()
+const modelReply = (page) =>
+  page.waitForResponse((r) => isBareModel(r.request()) && r.request().method() === 'GET')
 
 async function openRow(page) {
   await openSettings(page)
@@ -134,10 +136,10 @@ test.describe('Settings context length', () => {
     holdNext = true
     await item('llama3.2:3b').click() // its confirming GET is held
     await expect.poll(() => holding).toBe(true)
-    const confirmed = page.waitForResponse((r) => isBareModel(r.request()) && r.request().method() === 'GET')
+    const confirmed = modelReply(page)
     await item('qwen3:8b').click()
     await confirmed
-    const late = page.waitForResponse((r) => isBareModel(r.request()) && r.request().method() === 'GET')
+    const late = modelReply(page)
     held.release()
     await (await late).finished()
     await tab(page, 'Features').click()
