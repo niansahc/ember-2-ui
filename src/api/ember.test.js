@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { getModelStrict, getPreferencesStrict, streamChat,readMemories, searchMemories, semanticSearch, debugContext } from './ember.js'
+import { getModelStrict, getPinStatusStrict, getPreferencesStrict, streamChat,readMemories, searchMemories, semanticSearch, debugContext } from './ember.js'
 
 // Build a fake fetch Response whose body streams the given SSE frames as one
 // chunk, terminated by [DONE]. Mirrors the wire format ember.js parses:
@@ -223,6 +223,36 @@ describe('getPreferencesStrict', () => {
     }))
     let outcome = 'pending'
     const p = getPreferencesStrict({ timeoutMs: 8000 }).then(() => { outcome = 'ok' }, () => { outcome = 'rejected' })
+    await vi.advanceTimersByTimeAsync(7999)
+    expect(outcome).toBe('pending')
+    await vi.advanceTimersByTimeAsync(1)
+    await p
+    expect(outcome).toBe('rejected')
+  })
+})
+
+describe('getPinStatusStrict', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('returns the body on 200', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ pin_set: true }) })
+    expect(await getPinStatusStrict()).toEqual({ pin_set: true })
+  })
+  it('throws on a non-2xx instead of reading as no PIN', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
+    await expect(getPinStatusStrict()).rejects.toThrow('API error 500')
+  })
+  it('throws on a network error', async () => {
+    global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    await expect(getPinStatusStrict()).rejects.toThrow('Failed to fetch')
+  })
+  it('aborts and throws when nothing answers within the timeout', async () => {
+    vi.useFakeTimers()
+    global.fetch = vi.fn((_u, init) => new Promise((_res, rej) => {
+      init.signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')))
+    }))
+    let outcome = 'pending'
+    const p = getPinStatusStrict({ timeoutMs: 8000 }).then(() => { outcome = 'ok' }, () => { outcome = 'rejected' })
     await vi.advanceTimersByTimeAsync(7999)
     expect(outcome).toBe('pending')
     await vi.advanceTimersByTimeAsync(1)

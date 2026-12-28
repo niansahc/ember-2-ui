@@ -7,6 +7,7 @@
  */
 import { useState, useCallback, useEffect, useRef } from 'react'
 import Splash from './components/Splash/Splash.jsx'
+import StartCheck from './components/Splash/StartCheck.jsx'
 import Sidebar from './components/Sidebar/Sidebar.jsx'
 import Chat from './components/Chat/Chat.jsx'
 import Settings from './components/Settings/Settings.jsx'
@@ -18,7 +19,7 @@ import PinChange from './components/LockScreen/PinChange.jsx'
 import ServiceStatus from './components/ServiceStatus/ServiceStatus.jsx'
 import Onboarding from './components/Onboarding/Onboarding.jsx'
 import { Search, GitBranch, Database, Flame, X, MoreVertical } from 'lucide-react'
-import { getModel as realGetModel, getPinStatus, getPreferences, updatePreferences, getDeveloperStatus } from './api/ember.js'
+import { getModel as realGetModel, getPinStatusStrict, getPreferences, getPreferencesStrict, updatePreferences, getDeveloperStatus } from './api/ember.js'
 import { claimModelReply } from './utils/modelReplyOrder.js'
 import { useChat } from './hooks/useChat.js'
 import { parseEmberTimestamp } from './utils/parseTimestamp.js'
@@ -59,6 +60,11 @@ export default function App() {
   const [activeConversation, setActiveConversation] = useState(null)
   const [activeProject, setActiveProject] = useState('general')
   const [model, setModel] = useState(null)
+  // 'checking' | 'pin-failed' | 'ready'. Nothing of the app renders until
+  // 'ready', so it can't be seen or used before it locks.
+  const [startCheck, setStartCheck] = useState('checking')
+  const [startAttempt, setStartAttempt] = useState(0)
+  const [prefsFailed, setPrefsFailed] = useState(false)
   const [isLocked, setIsLocked] = useState(false)
   const [showPinSetup, setShowPinSetup] = useState(false)
   const [showPinChange, setShowPinChange] = useState(false)
@@ -96,15 +102,32 @@ export default function App() {
   const overflowRef = useRef(null)
 
   // Guided first-run tour: shows once for new users, only when not locked
-  useTour(view === 'chat' && !isLocked && !showPinSetup)
+  useTour(startCheck === 'ready' && !isLocked && !showPinSetup)
 
   // Check PIN status and lock preferences on app load
   useEffect(() => {
     if (view !== 'chat') return
+    let cancelled = false
     async function checkLock() {
       try {
-        const [pinStatus, prefs] = await Promise.all([getPinStatus(), getPreferences()])
+        const [pinStatus, prefs] = await Promise.all([
+          getPinStatusStrict(),
+          getPreferencesStrict().catch(() => null),
+        ])
+        if (cancelled) return
         setPinIsSet(pinStatus.pin_set)
+        setPrefsFailed(!prefs)
+        setStartCheck('ready')
+
+        // Unknown preferences: assume the locks are on, and skip everything
+        // meant for new users.
+        if (!prefs) {
+          setLockPrefs({ lock_on_launch: true, idle_timeout: 15, idle_lock_enabled: true })
+          if (pinStatus.pin_set) setIsLocked(true)
+          setHasOnboarded(true)
+          return
+        }
+
         const lp = {
           lock_on_launch: prefs.lock_on_launch || false,
           idle_timeout: prefs.idle_timeout || 15,
@@ -140,7 +163,9 @@ export default function App() {
         // feature flags for header icons
         setWebSearchOn(prefs.web_search !== false)
         setDeviationOn(prefs.deviation_enabled || false)
-      } catch {}
+      } catch {
+        if (!cancelled) setStartCheck('pin-failed')
+      }
     }
     checkLock()
 
@@ -153,7 +178,8 @@ export default function App() {
       } catch {}
     }
     checkDevMode()
-  }, [view])
+    return () => { cancelled = true }
+  }, [view, startAttempt])
 
   // Idle timeout: lock after N minutes of inactivity
   useIdleTimeout(
@@ -338,6 +364,18 @@ export default function App() {
 
   if (view === 'splash') {
     return <Splash onConnected={handleConnected} />
+  }
+
+  if (startCheck !== 'ready') {
+    return (
+      <StartCheck
+        failed={startCheck === 'pin-failed'}
+        onRetry={() => {
+          setStartCheck('checking')
+          setStartAttempt((n) => n + 1)
+        }}
+      />
+    )
   }
 
   // Lock screen: renders over everything when locked
@@ -575,6 +613,12 @@ export default function App() {
           </button>
           </div>
         </header>
+
+        {prefsFailed && (
+          <div className="app-vault-banner" role="status">
+            Couldn't load your preferences. Refresh to try again.
+          </div>
+        )}
 
         {vaultOff && (
           <div className="app-vault-banner" role="status">
