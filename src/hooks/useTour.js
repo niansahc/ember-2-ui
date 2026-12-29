@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import Shepherd from 'shepherd.js'
 import 'shepherd.js/dist/css/shepherd.css'
-import { getPreferences, updatePreferences } from '../api/ember.js'
+import { getPreferencesStrict, updatePreferences } from '../api/ember.js'
 
 /**
  * Guided first-run tour. Shows once for new users, never again.
@@ -11,7 +11,7 @@ import { getPreferences, updatePreferences } from '../api/ember.js'
 /**
  * @param {boolean} isReady: true when the main app is mounted and the
  *   sidebar DOM elements exist for Shepherd to attach to. Typically:
- *   `view === 'chat' && !isLocked && !showPinSetup`.
+ *   `startCheck === 'ready' && !isLocked && !showPinSetup`.
  */
 export function useTour(isReady) {
   // Stored in a ref so the cleanup function can cancel an in-progress tour
@@ -26,7 +26,9 @@ export function useTour(isReady) {
 
     async function maybeStartTour() {
       try {
-        const prefs = await getPreferences()
+        // Strict: a failed load must not read as "tour not seen". The catch
+        // below skips the tour.
+        const prefs = await getPreferencesStrict()
         if (prefs.first_run_tour_complete) return
         if (cancelled) return
 

@@ -506,6 +506,16 @@ export async function getPinStatus() {
   }
 }
 
+/**
+ * Strict variant for app start, where a failure must not read as "no PIN".
+ * A reply without true or false counts as a failure.
+ */
+export async function getPinStatusStrict(options) {
+  const status = await fetchJsonStrict(`${API_URL}/security/pin/status`, options)
+  if (typeof status?.pin_set !== 'boolean') throw new Error('PIN status reply has no true or false')
+  return status
+}
+
 /** Set (or change) the PIN + recovery passphrase. */
 export async function setPin(pin, recoveryPassphrase) {
   const res = await fetch(`${API_URL}/security/pin/set`, {
@@ -649,7 +659,7 @@ export async function getPreferences() {
   }
 }
 
-/** Strict variant for Settings, because {} is also what a new vault returns. */
+/** Strict variant, because {} is also what a new vault returns. */
 export function getPreferencesStrict(options) {
   return fetchJsonStrict(`${API_URL}/preferences`, options)
 }

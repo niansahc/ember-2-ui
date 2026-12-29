@@ -7,6 +7,7 @@
  */
 import { useState, useCallback, useEffect, useRef } from 'react'
 import Splash from './components/Splash/Splash.jsx'
+import StartCheck from './components/Splash/StartCheck.jsx'
 import Sidebar from './components/Sidebar/Sidebar.jsx'
 import Chat from './components/Chat/Chat.jsx'
 import Settings from './components/Settings/Settings.jsx'
@@ -18,7 +19,7 @@ import PinChange from './components/LockScreen/PinChange.jsx'
 import ServiceStatus from './components/ServiceStatus/ServiceStatus.jsx'
 import Onboarding from './components/Onboarding/Onboarding.jsx'
 import { Search, GitBranch, Database, Flame, X, MoreVertical } from 'lucide-react'
-import { getModel as realGetModel, getPinStatus, getPreferences, updatePreferences, getDeveloperStatus } from './api/ember.js'
+import { getModel as realGetModel, getPinStatusStrict, getPreferencesStrict, updatePreferences, getDeveloperStatus } from './api/ember.js'
 import { claimModelReply } from './utils/modelReplyOrder.js'
 import { useChat } from './hooks/useChat.js'
 import { parseEmberTimestamp } from './utils/parseTimestamp.js'
@@ -30,6 +31,17 @@ import './styles/tour.css'
 
 // localStorage key for the active conversation id (session restore on refresh).
 const SAVED_SESSION_KEY = 'ember_active_session'
+
+// Stands in for preferences that failed to load: assume the locks are on, and
+// skip everything meant for new users. web_search needs an explicit false
+// because a missing key reads as on.
+const PREFS_UNKNOWN = {
+  lock_on_launch: true,
+  idle_lock_enabled: true,
+  onboarding_complete: true,
+  pin_setup_dismissed: true,
+  web_search: false,
+}
 
 /** Forget the saved active conversation. localStorage can throw (private mode), so never let it. */
 function forgetSavedSession() {
@@ -59,7 +71,14 @@ export default function App() {
   const [activeConversation, setActiveConversation] = useState(null)
   const [activeProject, setActiveProject] = useState('general')
   const [model, setModel] = useState(null)
+  // 'checking' | 'pin-failed' | 'ready'. Nothing of the app renders until
+  // 'ready', so it can't be seen before it locks. Whatever runs without
+  // rendering (shortcuts, session restore) has to check `appOpen` itself.
+  const [startCheck, setStartCheck] = useState('checking')
+  const [startAttempt, setStartAttempt] = useState(0)
+  const [prefsFailed, setPrefsFailed] = useState(false)
   const [isLocked, setIsLocked] = useState(false)
+  const appOpen = startCheck === 'ready' && !isLocked
   const [showPinSetup, setShowPinSetup] = useState(false)
   const [showPinChange, setShowPinChange] = useState(false)
   const [showOnboarding, setShowOnboarding] = useState(false)
@@ -96,15 +115,24 @@ export default function App() {
   const overflowRef = useRef(null)
 
   // Guided first-run tour: shows once for new users, only when not locked
-  useTour(view === 'chat' && !isLocked && !showPinSetup)
+  useTour(appOpen && !showPinSetup)
 
   // Check PIN status and lock preferences on app load
   useEffect(() => {
     if (view !== 'chat') return
+    let cancelled = false
     async function checkLock() {
       try {
-        const [pinStatus, prefs] = await Promise.all([getPinStatus(), getPreferences()])
+        const [pinStatus, loadedPrefs] = await Promise.all([
+          getPinStatusStrict(),
+          getPreferencesStrict().catch(() => null),
+        ])
+        if (cancelled) return
         setPinIsSet(pinStatus.pin_set)
+        setPrefsFailed(!loadedPrefs)
+        setStartCheck('ready')
+        const prefs = loadedPrefs ?? PREFS_UNKNOWN
+
         const lp = {
           lock_on_launch: prefs.lock_on_launch || false,
           idle_timeout: prefs.idle_timeout || 15,
@@ -140,7 +168,9 @@ export default function App() {
         // feature flags for header icons
         setWebSearchOn(prefs.web_search !== false)
         setDeviationOn(prefs.deviation_enabled || false)
-      } catch {}
+      } catch {
+        if (!cancelled) setStartCheck('pin-failed')
+      }
     }
     checkLock()
 
@@ -153,7 +183,8 @@ export default function App() {
       } catch {}
     }
     checkDevMode()
-  }, [view])
+    return () => { cancelled = true }
+  }, [view, startAttempt])
 
   // Idle timeout: lock after N minutes of inactivity
   useIdleTimeout(
@@ -193,6 +224,7 @@ export default function App() {
 
   // Global keyboard shortcuts
   useEffect(() => {
+    if (!appOpen) return
     function handleKey(e) {
       // Escape closes sidebar
       if (e.key === 'Escape' && sidebarOpen) {
@@ -220,7 +252,7 @@ export default function App() {
     }
     document.addEventListener('keydown', handleKey)
     return () => document.removeEventListener('keydown', handleKey)
-  }, [sidebarOpen, messages])
+  }, [appOpen, sidebarOpen, messages])
 
   function exportConversation() {
     if (messages.length === 0) return
@@ -242,7 +274,15 @@ export default function App() {
     // Splash already provides the model from /api/health; no need for a
     // redundant GET /model here. Settings will fetch fresh model info when
     // opened. Dropping this saves one network request on every boot.
-    // Restore active conversation from localStorage if one was saved
+  }, [])
+
+  // Restore active conversation from localStorage if one was saved. Once per
+  // page load, and only when the app first opens, so nothing of it is
+  // requested or held in memory before unlock.
+  const restoredRef = useRef(false)
+  useEffect(() => {
+    if (!appOpen || restoredRef.current) return
+    restoredRef.current = true
     try {
       const savedSession = localStorage.getItem(SAVED_SESSION_KEY)
       if (savedSession && !isValidConversationId(savedSession)) {
@@ -266,7 +306,19 @@ export default function App() {
         })
       }
     } catch {}
-  }, [loadConversation, clearMessages])
+  }, [appOpen, loadConversation, clearMessages])
+
+  /**
+   * Re-read the preferences behind the header icons. A failed load keeps the
+   * icons as they are; a good one also clears the start-up failure banner.
+   */
+  function refreshFeatureFlags() {
+    getPreferencesStrict().then((prefs) => {
+      setWebSearchOn(prefs.web_search !== false)
+      setDeviationOn(prefs.deviation_enabled || false)
+      setPrefsFailed(false)
+    }).catch(() => {})
+  }
 
   /**
    * Reset every vault-scoped surface after a developer vault swap.
@@ -293,10 +345,7 @@ export default function App() {
     forgetSavedSession()
     setVaultEpoch((n) => n + 1)
     // Preferences are per-vault, so the ones in hand are now the wrong ones.
-    getPreferences().then((prefs) => {
-      setWebSearchOn(prefs.web_search !== false)
-      setDeviationOn(prefs.deviation_enabled || false)
-    }).catch(() => {})
+    refreshFeatureFlags()
   }
 
   function handleNewConversation(projectId) {
@@ -338,6 +387,18 @@ export default function App() {
 
   if (view === 'splash') {
     return <Splash onConnected={handleConnected} />
+  }
+
+  if (startCheck !== 'ready') {
+    return (
+      <StartCheck
+        failed={startCheck === 'pin-failed'}
+        onRetry={() => {
+          setStartCheck('checking')
+          setStartAttempt((n) => n + 1)
+        }}
+      />
+    )
   }
 
   // Lock screen: renders over everything when locked
@@ -576,6 +637,12 @@ export default function App() {
           </div>
         </header>
 
+        {prefsFailed && (
+          <div className="app-vault-banner" role="status">
+            Couldn't load your preferences. Refresh to try again.
+          </div>
+        )}
+
         {vaultOff && (
           <div className="app-vault-banner" role="status">
             Vault off. This conversation won't be saved.
@@ -606,10 +673,7 @@ export default function App() {
           // re-fetch model and feature prefs in case they changed in Settings
           const isNewestModel = claimModelReply()
           realGetModel().then((data) => { if (data.model && isNewestModel()) setModel(data.model) }).catch(() => {})
-          getPreferences().then((prefs) => {
-            setWebSearchOn(prefs.web_search !== false)
-            setDeviationOn(prefs.deviation_enabled || false)
-          }).catch(() => {})
+          refreshFeatureFlags()
         }}
         onOpenBugReport={() => { setBugReportOpen(true); setSettingsOpen(false) }}
         onOpenAbout={() => { setAboutOpen(true); setSettingsOpen(false) }}
