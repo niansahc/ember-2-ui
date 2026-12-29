@@ -9,18 +9,6 @@ const PREFS_BANNER = "Couldn't load your preferences. Refresh to try again."
 const PIN_ERROR = "Couldn't check your PIN."
 const MINUTE = 60 * 1000
 
-const SAVED = {
-  first_run_tour_complete: true,
-  onboarding_complete: true,
-  pin_setup_dismissed: true,
-  lock_on_launch: false,
-  idle_lock_enabled: false,
-  idle_timeout: 15,
-  web_search: false,
-  deviation_enabled: false,
-  vision_enabled: true,
-}
-
 const app = (page) => page.locator('.app-layout')
 const lock = (page) => page.getByText('Ember is locked', { exact: true })
 const onboarding = (page) => page.locator('[class^="onboarding"]').first()
@@ -40,27 +28,30 @@ const fails = (check) => expect(check).rejects.toThrow()
  * so a test can change the reply between a failure and a retry.
  */
 async function setup(page, { prefs = {}, pinSet = false, prefsMode = 'ok', pinMode = 'ok', holdPin = null, holdPrefs = null } = {}) {
-  await mockBootstrap(page)
+  await mockBootstrap(page, {
+    preferences: { web_search: false, ...prefs },
+    pinStatus: { pin_set: pinSet },
+  })
   await page.clock.install()
-  const state = { prefs: { ...SAVED, ...prefs }, pinSet, prefsMode, pinMode, patches: [] }
+  const state = { prefsMode, pinMode, patches: [] }
 
-  async function reply(route, mode, json) {
+  async function reply(route, mode) {
     if (mode === 'hang') return
     if (mode === 'abort') return route.abort('failed')
     if (mode === '500') return route.fulfill({ status: 500, json: { detail: 'synthetic' } })
-    return route.fulfill({ json })
+    return route.fallback() // 'ok': mockBootstrap answers
   }
   await page.route('**/v1/preferences', async (route, request) => {
     if (request.method() === 'PATCH') {
       state.patches.push(request.postDataJSON())
-      return route.fulfill({ json: state.prefs })
+      return route.fulfill({ json: {} })
     }
     await holdPrefs?.promise
-    return reply(route, state.prefsMode, state.prefs)
+    return reply(route, state.prefsMode)
   })
   await page.route('**/v1/security/pin/status', async (route) => {
     await holdPin?.promise
-    return reply(route, state.pinMode, { pin_set: state.pinSet })
+    return reply(route, state.pinMode)
   })
   await page.route('**/v1/security/pin/verify', (route) => route.fulfill({ json: { valid: true } }))
   await page.goto('/')

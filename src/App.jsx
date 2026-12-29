@@ -32,6 +32,17 @@ import './styles/tour.css'
 // localStorage key for the active conversation id (session restore on refresh).
 const SAVED_SESSION_KEY = 'ember_active_session'
 
+// Stands in for preferences that failed to load: assume the locks are on, and
+// skip everything meant for new users. web_search needs an explicit false
+// because a missing key reads as on.
+const PREFS_UNKNOWN = {
+  lock_on_launch: true,
+  idle_lock_enabled: true,
+  onboarding_complete: true,
+  pin_setup_dismissed: true,
+  web_search: false,
+}
+
 /** Forget the saved active conversation. localStorage can throw (private mode), so never let it. */
 function forgetSavedSession() {
   try { localStorage.removeItem(SAVED_SESSION_KEY) } catch {}
@@ -110,23 +121,15 @@ export default function App() {
     let cancelled = false
     async function checkLock() {
       try {
-        const [pinStatus, prefs] = await Promise.all([
+        const [pinStatus, loadedPrefs] = await Promise.all([
           getPinStatusStrict(),
           getPreferencesStrict().catch(() => null),
         ])
         if (cancelled) return
         setPinIsSet(pinStatus.pin_set)
-        setPrefsFailed(!prefs)
+        setPrefsFailed(!loadedPrefs)
         setStartCheck('ready')
-
-        // Unknown preferences: assume the locks are on, and skip everything
-        // meant for new users.
-        if (!prefs) {
-          setLockPrefs({ lock_on_launch: true, idle_timeout: 15, idle_lock_enabled: true })
-          if (pinStatus.pin_set) setIsLocked(true)
-          setHasOnboarded(true)
-          return
-        }
+        const prefs = loadedPrefs ?? PREFS_UNKNOWN
 
         const lp = {
           lock_on_launch: prefs.lock_on_launch || false,

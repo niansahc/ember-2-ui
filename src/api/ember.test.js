@@ -167,94 +167,37 @@ describe('Memory Browser API client', () => {
   })
 })
 
-describe('getModelStrict', () => {
+// An empty preferences body is a success: it is what a new vault returns.
+describe.each([
+  ['getModelStrict', getModelStrict, '/model', { model: 'synthetic' }],
+  ['getPreferencesStrict', getPreferencesStrict, '/v1/preferences', {}],
+  ['getPinStatusStrict', getPinStatusStrict, '/v1/security/pin/status', { pin_set: true }],
+])('%s', (_name, load, url, body) => {
   afterEach(() => vi.useRealTimers())
 
-  // Fetch stub that honours AbortSignal, like the real one, and otherwise never answers.
-  const hangingFetch = () => vi.fn((_u, init) => new Promise((_res, rej) => {
-    init.signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')))
-  }))
-
   it('returns the body on 200', async () => {
-    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ model: 'synthetic' }) })
-    expect(await getModelStrict()).toEqual({ model: 'synthetic' })
-    expect(global.fetch.mock.calls[0][0]).toBe('/model')
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => body })
+    expect(await load()).toEqual(body)
+    expect(global.fetch.mock.calls[0][0]).toBe(url)
   })
   it('throws on a non-2xx instead of returning a fake body', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
-    await expect(getModelStrict()).rejects.toThrow('API error 500')
+    await expect(load()).rejects.toThrow('API error 500')
   })
   it('throws on a network error', async () => {
     global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
-    await expect(getModelStrict()).rejects.toThrow('Failed to fetch')
+    await expect(load()).rejects.toThrow('Failed to fetch')
   })
   it('aborts and throws when nothing answers within the timeout (and not before)', async () => {
     vi.useFakeTimers()
-    global.fetch = hangingFetch()
+    // Honours AbortSignal, like the real fetch, and otherwise never answers.
+    global.fetch = vi.fn((_u, init) => new Promise((_res, rej) => {
+      init.signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')))
+    }))
     let outcome = 'pending'
-    const p = getModelStrict({ timeoutMs: 8000 }).then(() => { outcome = 'ok' }, () => { outcome = 'rejected' })
+    const p = load({ timeoutMs: 8000 }).then(() => { outcome = 'ok' }, () => { outcome = 'rejected' })
     await vi.advanceTimersByTimeAsync(7999)
     expect(outcome).toBe('pending') // control: the timeout is what rejects, not an early failure
-    await vi.advanceTimersByTimeAsync(1)
-    await p
-    expect(outcome).toBe('rejected')
-  })
-})
-
-describe('getPreferencesStrict', () => {
-  afterEach(() => vi.useRealTimers())
-
-  it('returns the body on 200, including an empty one', async () => {
-    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) })
-    expect(await getPreferencesStrict()).toEqual({})
-  })
-  it('throws on a non-2xx instead of returning an empty body', async () => {
-    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
-    await expect(getPreferencesStrict()).rejects.toThrow('API error 500')
-  })
-  it('throws on a network error', async () => {
-    global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
-    await expect(getPreferencesStrict()).rejects.toThrow('Failed to fetch')
-  })
-  it('aborts and throws when nothing answers within the timeout', async () => {
-    vi.useFakeTimers()
-    global.fetch = vi.fn((_u, init) => new Promise((_res, rej) => {
-      init.signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')))
-    }))
-    let outcome = 'pending'
-    const p = getPreferencesStrict({ timeoutMs: 8000 }).then(() => { outcome = 'ok' }, () => { outcome = 'rejected' })
-    await vi.advanceTimersByTimeAsync(7999)
-    expect(outcome).toBe('pending')
-    await vi.advanceTimersByTimeAsync(1)
-    await p
-    expect(outcome).toBe('rejected')
-  })
-})
-
-describe('getPinStatusStrict', () => {
-  afterEach(() => vi.useRealTimers())
-
-  it('returns the body on 200', async () => {
-    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ pin_set: true }) })
-    expect(await getPinStatusStrict()).toEqual({ pin_set: true })
-  })
-  it('throws on a non-2xx instead of reading as no PIN', async () => {
-    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
-    await expect(getPinStatusStrict()).rejects.toThrow('API error 500')
-  })
-  it('throws on a network error', async () => {
-    global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
-    await expect(getPinStatusStrict()).rejects.toThrow('Failed to fetch')
-  })
-  it('aborts and throws when nothing answers within the timeout', async () => {
-    vi.useFakeTimers()
-    global.fetch = vi.fn((_u, init) => new Promise((_res, rej) => {
-      init.signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')))
-    }))
-    let outcome = 'pending'
-    const p = getPinStatusStrict({ timeoutMs: 8000 }).then(() => { outcome = 'ok' }, () => { outcome = 'rejected' })
-    await vi.advanceTimersByTimeAsync(7999)
-    expect(outcome).toBe('pending')
     await vi.advanceTimersByTimeAsync(1)
     await p
     expect(outcome).toBe('rejected')
