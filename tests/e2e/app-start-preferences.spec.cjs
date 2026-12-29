@@ -2,12 +2,23 @@
 // not read as "no lock" or "new user". Both are mocked (ADR 0001). Synthetic
 // fixtures only.
 
+const fs = require('fs')
 const { test, expect } = require('@playwright/test')
-const { mockBootstrap, gate } = require('./helpers/mock-bootstrap.cjs')
+const { mockBootstrap, mockConversationTurns, gate } = require('./helpers/mock-bootstrap.cjs')
 
 const PREFS_BANNER = "Couldn't load your preferences. Refresh to try again."
 const PIN_ERROR = "Couldn't check your PIN."
 const MINUTE = 60 * 1000
+const SAVED_ID = 'sess_synthetic000001'
+const SAVED_TEXT = 'Synthetic saved reply'
+const DEV_STATUS = {
+  dev_mode: true,
+  active_vault: { label: 'A', path: 'C:\\synthetic_a' },
+  available_vaults: [
+    { label: 'A', path: 'C:\\synthetic_a' },
+    { label: 'B', path: 'C:\\synthetic_b' },
+  ],
+}
 
 const app = (page) => page.locator('.app-layout')
 const lock = (page) => page.getByText('Ember is locked', { exact: true })
@@ -26,14 +37,18 @@ const fails = (check) => expect(check).rejects.toThrow()
 /**
  * `prefsMode` / `pinMode`: 'ok' | '500' | 'abort' | 'hang'. Read per request,
  * so a test can change the reply between a failure and a retry.
+ * `state.prefsBody` replaces the preferences reply once set. `pinBody` replaces
+ * the PIN status reply. `saved` stores a conversation to restore, whose loads
+ * are counted in `state.turnLoads`. Downloads are counted in `state.downloads`.
  */
-async function setup(page, { prefs = {}, pinSet = false, prefsMode = 'ok', pinMode = 'ok', holdPin = null, holdPrefs = null } = {}) {
+async function setup(page, { prefs = {}, pinSet = false, prefsMode = 'ok', pinMode = 'ok', holdPin = null, holdPrefs = null, pinBody, saved = false, dev = false } = {}) {
   await mockBootstrap(page, {
     preferences: { web_search: false, ...prefs },
     pinStatus: { pin_set: pinSet },
   })
   await page.clock.install()
-  const state = { prefsMode, pinMode, patches: [] }
+  const state = { prefsMode, pinMode, prefsBody: null, patches: [], turnLoads: 0, downloads: [] }
+  page.on('download', (d) => state.downloads.push(d))
 
   async function reply(route, mode) {
     if (mode === 'hang') return
@@ -47,13 +62,23 @@ async function setup(page, { prefs = {}, pinSet = false, prefsMode = 'ok', pinMo
       return route.fulfill({ json: {} })
     }
     await holdPrefs?.promise
+    if (state.prefsMode === 'ok' && state.prefsBody) return route.fulfill({ json: state.prefsBody })
     return reply(route, state.prefsMode)
   })
   await page.route('**/v1/security/pin/status', async (route) => {
     await holdPin?.promise
+    if (state.pinMode === 'ok' && pinBody !== undefined) return route.fulfill({ json: pinBody })
     return reply(route, state.pinMode)
   })
   await page.route('**/v1/security/pin/verify', (route) => route.fulfill({ json: { valid: true } }))
+  if (saved) {
+    await mockConversationTurns(page, () => {
+      state.turnLoads++
+      return { turns: [{ id: 't1', role: 'assistant', content: SAVED_TEXT, timestamp: '2026-10-01T12:00:00+00:00' }] }
+    })
+    await page.addInitScript((id) => localStorage.setItem('ember_active_session', id), SAVED_ID)
+  }
+  if (dev) await page.route('**/v1/developer/status', (route) => route.fulfill({ json: DEV_STATUS }))
   await page.goto('/')
   return state
 }
@@ -70,6 +95,49 @@ async function unlock(page) {
   await page.getByLabel('PIN', { exact: true }).fill('0000')
   await page.getByRole('button', { name: 'Unlock' }).click()
   await expect(app(page)).toBeVisible()
+}
+
+const savedText = (page) => page.getByText(SAVED_TEXT, { exact: true })
+const savedId = (page) => page.evaluate(() => localStorage.getItem('ember_active_session'))
+const settingsPage = (page) => page.locator('.settings-page')
+const webSearchIcon = (page) => page.locator('.app-feature-icon[title="Web search is on"]')
+
+async function openSettings(page) {
+  await page.locator('.app-header-btn[aria-label="Open settings"]').click()
+  await expect(settingsPage(page)).toBeVisible()
+}
+
+/** Close Settings and wait for the preferences reply that closing asks for. */
+async function closeSettings(page) {
+  const reply = page.waitForResponse((r) => r.url().endsWith('/v1/preferences') && r.request().method() === 'GET')
+  await page.keyboard.press('Escape')
+  await expect(settingsPage(page)).toHaveCount(0)
+  await reply
+}
+
+async function swapVault(page, onSwap) {
+  await page.route('**/v1/developer/vault/swap', (route) => {
+    onSwap()
+    return route.fulfill({ json: { active_vault: 'C:\\synthetic_b', label: 'B' } })
+  })
+  await openSettings(page)
+  await page.getByTestId('settings-tab-developer').click()
+  const reply = page.waitForResponse((r) => r.url().endsWith('/v1/preferences') && r.request().method() === 'GET')
+  await page.getByTestId('dev-vault-option-B').click()
+  await reply
+}
+
+/**
+ * The positive control for every "no download while closed" test: the same key,
+ * once open, downloads. Exactly one download in total means the earlier press
+ * did nothing.
+ */
+async function expectOnlyThisExport(page, state) {
+  await expect(savedText(page)).toBeVisible()
+  await page.keyboard.press('Control+Shift+E')
+  await expect.poll(() => state.downloads.length).toBeGreaterThan(0)
+  expect(fs.readFileSync(await state.downloads[0].path(), 'utf8')).toContain(SAVED_TEXT)
+  expect(state.downloads).toHaveLength(1)
 }
 
 test.describe('App start: preferences fail to load', () => {
@@ -272,5 +340,146 @@ test.describe('First-run tour: preferences fail to load', () => {
     await page.getByRole('button', { name: 'Skip tour' }).click()
     await expect.poll(() => tourWrites(state).length).toBeGreaterThan(0)
     expect(() => expect(tourWrites(state)).toHaveLength(0)).toThrow()
+  })
+})
+
+test.describe('Before unlock: saved conversation and shortcuts', () => {
+  test('launch lock: the conversation loads only after unlock, and export waits for it', async ({ page }) => {
+    const state = await setup(page, { pinSet: true, saved: true, prefs: { lock_on_launch: true } })
+    await expect(lock(page)).toBeVisible()
+    await page.keyboard.press('Control+Shift+E')
+    expect(state.turnLoads).toBe(0)
+    await unlock(page)
+    await expectOnlyThisExport(page, state)
+    expect(state.turnLoads).toBe(1)
+  })
+
+  test('PIN status pending: no conversation request and no export', async ({ page }) => {
+    const held = gate()
+    const state = await setup(page, { saved: true, holdPin: held })
+    await expect(hold(page)).toBeVisible()
+    await freeze(page)
+    await page.clock.runFor(2000)
+    await page.keyboard.press('Control+Shift+E')
+    expect(state.turnLoads).toBe(0)
+    held.release()
+    await expectOnlyThisExport(page, state)
+    expect(state.turnLoads).toBe(1)
+  })
+
+  test('PIN status failed: no conversation request and no export', async ({ page }) => {
+    const state = await setup(page, { saved: true, pinMode: '500' })
+    await expect(pinError(page)).toBeVisible()
+    await page.keyboard.press('Control+Shift+E')
+    expect(state.turnLoads).toBe(0)
+    state.pinMode = 'ok'
+    await tryAgain(page).click()
+    await expectOnlyThisExport(page, state)
+    expect(state.turnLoads).toBe(1)
+  })
+
+  test('idle lock: no export, and unlocking does not load the conversation again', async ({ page }) => {
+    const state = await setup(page, { pinSet: true, saved: true, prefs: { idle_lock_enabled: true } })
+    await expect(savedText(page)).toBeVisible()
+    await page.clock.fastForward(15 * MINUTE)
+    await expect(lock(page)).toBeVisible()
+    await page.keyboard.press('Control+Shift+E')
+    await unlock(page)
+    await expectOnlyThisExport(page, state)
+    expect(state.turnLoads).toBe(1)
+  })
+
+  test('Ctrl+N does nothing while locked; control: it clears the conversation once open', async ({ page }) => {
+    await setup(page, { pinSet: true, saved: true, prefs: { lock_on_launch: true } })
+    await expect(lock(page)).toBeVisible()
+    await page.keyboard.press('Control+n')
+    expect(await savedId(page)).toBe(SAVED_ID)
+    await unlock(page)
+    await expect(savedText(page)).toBeVisible()
+    await page.keyboard.press('Control+n')
+    await expect(savedText(page)).toHaveCount(0)
+    expect(await savedId(page)).toBeNull()
+  })
+
+  test('Ctrl+, does nothing while locked; control: it opens Settings once open', async ({ page }) => {
+    await setup(page, { pinSet: true, prefs: { lock_on_launch: true } })
+    await expect(lock(page)).toBeVisible()
+    await page.keyboard.press('Control+,')
+    await unlock(page)
+    await expect(settingsPage(page)).toHaveCount(0)
+    await page.keyboard.press('Control+,')
+    await expect(settingsPage(page)).toBeVisible()
+  })
+})
+
+test.describe('PIN status without true or false', () => {
+  for (const pinBody of [{}, { pin_set: null }, { pin_set: 'false' }, { detail: 'synthetic' }]) {
+    test(`${JSON.stringify(pinBody)}: a failed check, the app stays closed`, async ({ page }) => {
+      await setup(page, { pinBody })
+      await expect(pinError(page)).toBeVisible()
+      await expect(app(page)).toHaveCount(0)
+    })
+  }
+
+  test('control: false opens the app with no error', async ({ page }) => {
+    await setup(page, { pinBody: { pin_set: false } })
+    await expect(app(page)).toBeVisible()
+    await fails(expect(pinError(page)).toBeVisible({ timeout: 500 }))
+  })
+})
+
+test.describe('Later preferences loads: banner and feature icons', () => {
+  test('closing Settings with a good load clears the banner', async ({ page }) => {
+    const state = await setup(page, { prefsMode: '500' })
+    await expect(banner(page)).toBeVisible()
+    await openSettings(page)
+    state.prefsMode = 'ok'
+    await closeSettings(page)
+    await expect(banner(page)).toHaveCount(0)
+  })
+
+  test('control: closing Settings with another failure keeps the banner and shows no icons', async ({ page }) => {
+    await setup(page, { prefsMode: '500' })
+    await expect(banner(page)).toBeVisible()
+    await openSettings(page)
+    await closeSettings(page)
+    await fails(expect(banner(page)).toHaveCount(0, { timeout: 500 }))
+    await expect(featureIcons(page)).toHaveCount(0)
+  })
+
+  test('a vault swap with a good load clears the banner', async ({ page }) => {
+    const state = await setup(page, { prefsMode: '500', dev: true })
+    await expect(banner(page)).toBeVisible()
+    await swapVault(page, () => { state.prefsMode = 'ok' })
+    await closeSettings(page)
+    await expect(banner(page)).toHaveCount(0)
+  })
+
+  test('a failed load on closing Settings keeps the icons that were on', async ({ page }) => {
+    const state = await setup(page, { prefs: { web_search: true, deviation_enabled: true } })
+    await expect(featureIcons(page)).toHaveCount(2)
+    await openSettings(page)
+    state.prefsMode = '500'
+    await closeSettings(page)
+    await fails(expect(featureIcons(page)).not.toHaveCount(2, { timeout: 500 }))
+  })
+
+  test('a failed load after a vault swap does not turn web search on', async ({ page }) => {
+    const state = await setup(page, { dev: true })
+    await expect(app(page)).toBeVisible()
+    await swapVault(page, () => { state.prefsMode = '500' })
+    await fails(expect(webSearchIcon(page)).toHaveCount(1, { timeout: 500 }))
+  })
+
+  test('control: a good load changes the icons, on closing Settings and after a swap', async ({ page }) => {
+    const state = await setup(page, { dev: true })
+    await expect(app(page)).toBeVisible()
+    await expect(featureIcons(page)).toHaveCount(0)
+    await openSettings(page)
+    state.prefsBody = { web_search: true, deviation_enabled: false }
+    await closeSettings(page)
+    await expect(webSearchIcon(page)).toHaveCount(1)
+    await swapVault(page, () => { state.prefsBody = { web_search: false, deviation_enabled: false } })
+    await expect(webSearchIcon(page)).toHaveCount(0)
   })
 })

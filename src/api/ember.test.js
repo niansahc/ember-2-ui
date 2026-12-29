@@ -203,3 +203,16 @@ describe.each([
     expect(outcome).toBe('rejected')
   })
 })
+
+describe('getPinStatusStrict without true or false', () => {
+  const reply = (body) => { global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => body }) }
+
+  it.each([[{}], [{ pin_set: null }], [{ pin_set: 'false' }], [{ pin_set: 0 }], [[]], [null]])('throws on %j', async (body) => {
+    reply(body)
+    await expect(getPinStatusStrict()).rejects.toThrow('PIN status')
+  })
+  it.each([[true], [false]])('control: returns pin_set %s', async (pin_set) => {
+    reply({ pin_set })
+    expect(await getPinStatusStrict()).toEqual({ pin_set })
+  })
+})

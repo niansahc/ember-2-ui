@@ -19,7 +19,7 @@ import PinChange from './components/LockScreen/PinChange.jsx'
 import ServiceStatus from './components/ServiceStatus/ServiceStatus.jsx'
 import Onboarding from './components/Onboarding/Onboarding.jsx'
 import { Search, GitBranch, Database, Flame, X, MoreVertical } from 'lucide-react'
-import { getModel as realGetModel, getPinStatusStrict, getPreferences, getPreferencesStrict, updatePreferences, getDeveloperStatus } from './api/ember.js'
+import { getModel as realGetModel, getPinStatusStrict, getPreferencesStrict, updatePreferences, getDeveloperStatus } from './api/ember.js'
 import { claimModelReply } from './utils/modelReplyOrder.js'
 import { useChat } from './hooks/useChat.js'
 import { parseEmberTimestamp } from './utils/parseTimestamp.js'
@@ -72,11 +72,13 @@ export default function App() {
   const [activeProject, setActiveProject] = useState('general')
   const [model, setModel] = useState(null)
   // 'checking' | 'pin-failed' | 'ready'. Nothing of the app renders until
-  // 'ready', so it can't be seen or used before it locks.
+  // 'ready', so it can't be seen before it locks. Whatever runs without
+  // rendering (shortcuts, session restore) has to check `appOpen` itself.
   const [startCheck, setStartCheck] = useState('checking')
   const [startAttempt, setStartAttempt] = useState(0)
   const [prefsFailed, setPrefsFailed] = useState(false)
   const [isLocked, setIsLocked] = useState(false)
+  const appOpen = startCheck === 'ready' && !isLocked
   const [showPinSetup, setShowPinSetup] = useState(false)
   const [showPinChange, setShowPinChange] = useState(false)
   const [showOnboarding, setShowOnboarding] = useState(false)
@@ -113,7 +115,7 @@ export default function App() {
   const overflowRef = useRef(null)
 
   // Guided first-run tour: shows once for new users, only when not locked
-  useTour(startCheck === 'ready' && !isLocked && !showPinSetup)
+  useTour(appOpen && !showPinSetup)
 
   // Check PIN status and lock preferences on app load
   useEffect(() => {
@@ -222,6 +224,7 @@ export default function App() {
 
   // Global keyboard shortcuts
   useEffect(() => {
+    if (!appOpen) return
     function handleKey(e) {
       // Escape closes sidebar
       if (e.key === 'Escape' && sidebarOpen) {
@@ -249,7 +252,7 @@ export default function App() {
     }
     document.addEventListener('keydown', handleKey)
     return () => document.removeEventListener('keydown', handleKey)
-  }, [sidebarOpen, messages])
+  }, [appOpen, sidebarOpen, messages])
 
   function exportConversation() {
     if (messages.length === 0) return
@@ -271,7 +274,15 @@ export default function App() {
     // Splash already provides the model from /api/health; no need for a
     // redundant GET /model here. Settings will fetch fresh model info when
     // opened. Dropping this saves one network request on every boot.
-    // Restore active conversation from localStorage if one was saved
+  }, [])
+
+  // Restore active conversation from localStorage if one was saved. Once per
+  // page load, and only when the app first opens, so nothing of it is
+  // requested or held in memory before unlock.
+  const restoredRef = useRef(false)
+  useEffect(() => {
+    if (!appOpen || restoredRef.current) return
+    restoredRef.current = true
     try {
       const savedSession = localStorage.getItem(SAVED_SESSION_KEY)
       if (savedSession && !isValidConversationId(savedSession)) {
@@ -295,7 +306,19 @@ export default function App() {
         })
       }
     } catch {}
-  }, [loadConversation, clearMessages])
+  }, [appOpen, loadConversation, clearMessages])
+
+  /**
+   * Re-read the preferences behind the header icons. A failed load keeps the
+   * icons as they are; a good one also clears the start-up failure banner.
+   */
+  function refreshFeatureFlags() {
+    getPreferencesStrict().then((prefs) => {
+      setWebSearchOn(prefs.web_search !== false)
+      setDeviationOn(prefs.deviation_enabled || false)
+      setPrefsFailed(false)
+    }).catch(() => {})
+  }
 
   /**
    * Reset every vault-scoped surface after a developer vault swap.
@@ -322,10 +345,7 @@ export default function App() {
     forgetSavedSession()
     setVaultEpoch((n) => n + 1)
     // Preferences are per-vault, so the ones in hand are now the wrong ones.
-    getPreferences().then((prefs) => {
-      setWebSearchOn(prefs.web_search !== false)
-      setDeviationOn(prefs.deviation_enabled || false)
-    }).catch(() => {})
+    refreshFeatureFlags()
   }
 
   function handleNewConversation(projectId) {
@@ -653,10 +673,7 @@ export default function App() {
           // re-fetch model and feature prefs in case they changed in Settings
           const isNewestModel = claimModelReply()
           realGetModel().then((data) => { if (data.model && isNewestModel()) setModel(data.model) }).catch(() => {})
-          getPreferences().then((prefs) => {
-            setWebSearchOn(prefs.web_search !== false)
-            setDeviationOn(prefs.deviation_enabled || false)
-          }).catch(() => {})
+          refreshFeatureFlags()
         }}
         onOpenBugReport={() => { setBugReportOpen(true); setSettingsOpen(false) }}
         onOpenAbout={() => { setAboutOpen(true); setSettingsOpen(false) }}
