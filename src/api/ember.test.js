@@ -244,3 +244,27 @@ describe('verifyPin', () => {
     expect(await verifyPin('0000')).toEqual({ valid: false, locked: true })
   })
 })
+
+describe('recoverPin API key', () => {
+  async function sentHeaders(key) {
+    vi.stubEnv('VITE_EMBER_API_KEY', key)
+    vi.resetModules()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { recoverPin } = await import('./ember.js')
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) })
+    await recoverPin('synthetic passphrase', '0000')
+    return global.fetch.mock.calls[0][1].headers
+  }
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  it('is sent, because recovery is not a public path', async () => {
+    expect((await sentHeaders('synthetic-key')).Authorization).toBe('Bearer synthetic-key')
+  })
+
+  it('control: a build without a key sends no Authorization header', async () => {
+    expect(await sentHeaders('')).not.toHaveProperty('Authorization')
+  })
+})

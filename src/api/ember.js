@@ -25,6 +25,7 @@
  */
 
 import { isValidConversationId } from '../utils/conversationId.js'
+import { PIN_COPY } from '../utils/pinCopy.js'
 
 const API_URL = import.meta.env.VITE_EMBER_API_URL || '/v1'
 const API_KEY = import.meta.env.VITE_EMBER_API_KEY || ''
@@ -552,20 +553,25 @@ export function verifyPin(pin, { timeoutMs = 8000 } = {}) {
 
 /**
  * Recovery flow: verify passphrase and set a new PIN.
- * HTTP error codes map to user-facing messages:
- *   429 → rate-limited lockout (5 min window)
- *   403 → wrong passphrase
+ * Throws with a user-facing message: the backend's own reason when it gives
+ * one as text, except 429 (rate-limited lockout, 5 min window).
  */
 export async function recoverPin(recoveryPassphrase, newPin) {
-  const res = await fetch(`${API_URL}/security/pin/recover`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ recovery_passphrase: recoveryPassphrase, new_pin: newPin }),
-  })
+  let res
+  try {
+    res = await fetch(`${API_URL}/security/pin/recover`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ recovery_passphrase: recoveryPassphrase, new_pin: newPin }),
+    })
+  } catch (cause) {
+    throw new Error(PIN_COPY.recoverFailed, { cause })
+  }
   if (res.status === 429) throw new Error('Too many attempts. Try again in 5 minutes.')
-  if (res.status === 403) throw new Error('Invalid recovery passphrase')
-  if (!res.ok) throw new Error(`Error ${res.status}`)
-  return await res.json()
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => null))?.detail
+    throw new Error(typeof detail === 'string' && detail ? detail : PIN_COPY.recoverFailed)
+  }
 }
 
 /**
