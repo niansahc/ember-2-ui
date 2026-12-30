@@ -141,7 +141,7 @@ function PrefToggle({ label, ready, on, onChange }) {
 export default memo(function Settings({
   isOpen, initialTab, onClose,
   onRequestPinSetup, onRequestPinChange,
-  onOpenBugReport, onOpenAbout, onModelChange, onVaultSwapped,
+  onOpenBugReport, onOpenAbout, onModelChange, onVaultSwapped, onPreferenceSaved,
 }) {
   // Appearance state/setters come from context now, not props (issue #24).
   const {
@@ -253,6 +253,7 @@ export default memo(function Settings({
   async function savePref(key, value) {
     setPrefErrors((prev) => ({ ...prev, [key]: false }))
     const outcome = await prefSaves.save(key, value, { send: updatePreferences, show: prefSetters[key] })
+    if (outcome === 'saved') onPreferenceSaved?.({ [key]: value })
     if (outcome === 'refused') setPrefErrors((prev) => ({ ...prev, [key]: true }))
   }
 
