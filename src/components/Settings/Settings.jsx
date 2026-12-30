@@ -22,6 +22,7 @@ import {
   setThinking,
   getPinStatusStrict,
   getLodestone,
+  createLodestone,
   updateLodestone,
   getDiskEncryption,
   getDeveloperStatus,
