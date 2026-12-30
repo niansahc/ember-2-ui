@@ -221,6 +221,10 @@ export default memo(function Settings({
   const [devActiveVault, setDevActiveVault] = useState(null)      // { label, path }
   const [devAvailableVaults, setDevAvailableVaults] = useState([])
   const [devSwapping, setDevSwapping] = useState(false)
+  // Bumped on every swap, to reload what came from the old vault. The ref lets
+  // a request that spans a swap see that its reply is stale.
+  const [vaultEpoch, setVaultEpoch] = useState(0)
+  const vaultEpochRef = useRef(0)
 
   // ── Features tab state ──
   const [deviationEnabled, setDeviationEnabled] = useState(false)
@@ -260,6 +264,17 @@ export default memo(function Settings({
   const prefError = (key) => prefErrors[key] && (
     <p className="settings-row-error" role="alert">{PREFERENCES_COPY.saveError}</p>
   )
+
+  /** Drop everything read from, or meant for, the vault we just left. */
+  function forgetVault() {
+    prefSaves.reset()
+    setVaultStorage(null)
+    setLodestoneRecords([])
+    setLodestoneEditing(null)
+    setLodestoneAdding(null)
+    setLodestoneAddValue('')
+    setVaultEpoch(++vaultEpochRef.current)
+  }
 
   // Switch to requested tab when Settings opens with initialTab
   useEffect(() => {
@@ -359,7 +374,26 @@ export default memo(function Settings({
     }
     checkProviders()
 
-    // Load conversational style preference
+    // Device security: disk encryption status. Independent fetch so a
+    // slow/unavailable endpoint does not block the rest of Settings load.
+    async function loadDiskEncryption() {
+      const result = await getDiskEncryption()
+      if (!ignore) setDiskEncryption(result)
+    }
+    loadDiskEncryption()
+
+    // Developer status and lodestone are deferred to their own useEffects
+    // below: they only fetch when the relevant tab is selected. This
+    // avoids 2 unnecessary API calls when the user opens Settings to a
+    // different tab (the common case).
+
+    return () => { ignore = true; modelsSeq.current++; pinSeq.current++ }
+  }, [isOpen])
+
+  // Preferences are per vault, so a swap reloads them.
+  useEffect(() => {
+    if (!isOpen) return
+    let ignore = false
     async function loadPreferences() {
       setPrefsStatus('loading')
       setPrefErrors({})
@@ -400,22 +434,8 @@ export default memo(function Settings({
       }
     }
     loadPreferences()
-
-    // Device security: disk encryption status. Independent fetch so a
-    // slow/unavailable endpoint does not block the rest of Settings load.
-    async function loadDiskEncryption() {
-      const result = await getDiskEncryption()
-      if (!ignore) setDiskEncryption(result)
-    }
-    loadDiskEncryption()
-
-    // Developer status and lodestone are deferred to their own useEffects
-    // below: they only fetch when the relevant tab is selected. This
-    // avoids 2 unnecessary API calls when the user opens Settings to a
-    // different tab (the common case).
-
-    return () => { ignore = true; modelsSeq.current++; pinSeq.current++ }
-  }, [isOpen])
+    return () => { ignore = true }
+  }, [isOpen, vaultEpoch])
 
   // Thinking setting. Fetched on open, independent of the model list: the
   // endpoint reports the model itself, so a slow or failed /model must not
@@ -469,8 +489,10 @@ export default memo(function Settings({
   // Deferred: vault storage stats, only fetched when Memory tab is active.
   useEffect(() => {
     if (!isOpen || activeTab !== 'memory') return
-    getVaultStorage().then((data) => { if (data) setVaultStorage(data) }).catch(() => {})
-  }, [isOpen, activeTab])
+    let ignore = false
+    getVaultStorage().then((data) => { if (data && !ignore) setVaultStorage(data) }).catch(() => {})
+    return () => { ignore = true }
+  }, [isOpen, activeTab, vaultEpoch])
 
   // Deferred: lodestone records, only fetched when Memory tab is active.
   // Saves one API call when opening Settings to any other tab.
@@ -491,7 +513,7 @@ export default memo(function Settings({
     }
     loadLodestone()
     return () => { ignore = true }
-  }, [isOpen, activeTab])
+  }, [isOpen, activeTab, vaultEpoch])
 
   // Deferred: developer status, only fetched when Developer tab is active
   // or on initial open (for the header badge). The badge needs devMode on
@@ -578,8 +600,10 @@ export default memo(function Settings({
 
   async function handleLodestoneSaveEdit(id) {
     if (!lodestoneEditing || lodestoneEditing.id !== id) return
+    const epoch = vaultEpochRef.current
     try {
       await updateLodestone(id, { user_note: lodestoneEditing.value })
+      if (epoch !== vaultEpochRef.current) return
       setLodestoneRecords((prev) => prev.map((r) =>
         r.id === id ? { ...r, value: lodestoneEditing.value } : r,
       ))
@@ -590,8 +614,10 @@ export default memo(function Settings({
   async function handleLodestoneAdd(category) {
     const value = lodestoneAddValue.trim()
     if (!value) return
+    const epoch = vaultEpochRef.current
     try {
       const result = await createLodestone(value, category, 'user_input')
+      if (epoch !== vaultEpochRef.current) return
       if (result.record) {
         setLodestoneRecords((prev) => [...prev, result.record])
       }
@@ -604,7 +630,9 @@ export default memo(function Settings({
     const toDelete = lodestoneRecords.filter(
       (r) => r.metadata?.taxonomy_category === category && !r.metadata?.flagged_as_noise,
     )
+    const epoch = vaultEpochRef.current
     for (const r of toDelete) {
+      if (epoch !== vaultEpochRef.current) return
       try {
         await updateLodestone(r.id, { flagged_as_noise: true })
       } catch {}
@@ -1668,6 +1696,7 @@ export default memo(function Settings({
                             setDevSwapping(true)
                             try {
                               const result = await swapVault(vault.label)
+                              forgetVault()
                               const label = result.label || vault.label
                               setDevActiveVault({ label, path: result.active_vault || vault.path })
                               // Everything vault-scoped in the app is now stale:
