@@ -120,8 +120,11 @@ export default function App() {
   const [overflowOpen, setOverflowOpen] = useState(false)
   const overflowRef = useRef(null)
 
-  // Guided first-run tour: shows once for new users, only when not locked
-  useTour(appOpen && !showPinSetup)
+  // Guided first-run tour: shows once for new users, when nothing covers the app
+  useTour(
+    appOpen && !showOnboarding && !showPinSetup && !showPinChange &&
+    !settingsOpen && !aboutOpen && !bugReportOpen,
+  )
 
   /**
    * Take over everything App keeps from a preferences load. `identity` is a
