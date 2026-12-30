@@ -19,13 +19,16 @@ import { useEffect, useRef, useCallback } from 'react'
 export function useIdleTimeout(minutes, onIdle, enabled = true) {
   const timerRef = useRef(null)
   const debounceRef = useRef(null)
+  // Held in a ref so a new callback on every render does not restart the clock.
+  const onIdleRef = useRef(onIdle)
+  useEffect(() => { onIdleRef.current = onIdle })
 
   const resetTimer = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current)
     if (enabled && minutes > 0) {
-      timerRef.current = setTimeout(onIdle, minutes * 60 * 1000)
+      timerRef.current = setTimeout(() => onIdleRef.current(), minutes * 60 * 1000)
     }
-  }, [minutes, onIdle, enabled])
+  }, [minutes, enabled])
 
   useEffect(() => {
     if (!enabled || minutes <= 0) return
@@ -50,6 +53,8 @@ export function useIdleTimeout(minutes, onIdle, enabled = true) {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current)
       if (debounceRef.current) clearTimeout(debounceRef.current)
+      // Left set, it would make the next listener ignore all activity.
+      debounceRef.current = null
       window.removeEventListener('pointerdown', handleActivity)
       window.removeEventListener('keydown', handleActivity)
     }
