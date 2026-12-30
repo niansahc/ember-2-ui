@@ -912,9 +912,6 @@ export async function debugContext(message) {
   return await res.json()
 }
 
-/** True if an API key was found at boot; Splash uses this to skip auth warnings. */
-export const hasApiKey = !!API_KEY
-
 /** Build auth headers. Returns {} if no key; the request will still go out but the backend will reject it. */
 function authHeaders() {
   return API_KEY ? { Authorization: `Bearer ${API_KEY}` } : {}

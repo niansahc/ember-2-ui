@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-07-26
+- Amended: 2026-12-30, the splash probe mock is removed (see Decision)
 - Relates to: the mock-fallback incident (see Context). Supersedes the API-first / mock-fallback pattern for chat only.
 
 ## Context
@@ -73,6 +74,11 @@ probe **stay**. The distinction is not "mocks are bad": it is that a wrong
 answer from those surfaces is visibly wrong and makes no claim about the
 user's own data, whereas a fabricated reply is undetectable by the person
 worst placed to detect it.
+
+**Amendment, 2026-12-30.** The splash probe mock is **removed**. When
+`/api/health` failed, it reported a healthy backend with an invented model
+name, so the app opened with nothing behind it. A failed probe now says so and
+offers a retry.
 
 ## Alternatives considered
 
