@@ -3,6 +3,7 @@
  * Silent while waiting; if the PIN status can't be read, offers a retry.
  */
 import emberMascot from '../../../assets/ember-mascot.png'
+import { PIN_COPY } from '../../utils/pinCopy.js'
 import './Splash.css'
 
 export default function StartCheck({ failed, onRetry }) {
@@ -15,8 +16,8 @@ export default function StartCheck({ failed, onRetry }) {
       />
       {failed && (
         <div className="splash-error">
-          <p className="splash-text splash-error-text">Couldn't check your PIN.</p>
-          <button className="splash-retry" onClick={onRetry}>Try again</button>
+          <p className="splash-text splash-error-text">{PIN_COPY.checkError}</p>
+          <button className="splash-retry" onClick={onRetry}>{PIN_COPY.retry}</button>
         </div>
       )}
     </div>

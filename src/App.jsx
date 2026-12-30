@@ -434,6 +434,7 @@ export default function App() {
           setShowPinSetup(false)
           updatePreferences({ pin_setup_dismissed: true }).catch(() => {})
         }}
+        onAlreadySet={() => setPinIsSet(true)}
       />
     )
   }

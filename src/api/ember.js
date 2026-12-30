@@ -495,20 +495,9 @@ export async function moveConversationToProject(conversationId, projectId) {
 // Security / PIN
 // ---------------------------------------------------------------------------
 
-/** Check whether a PIN is set (unauthenticated, runs before unlock). */
-export async function getPinStatus() {
-  try {
-    const res = await fetch(`${API_URL}/security/pin/status`)
-    if (!res.ok) return { pin_set: false }
-    return await res.json()
-  } catch {
-    return { pin_set: false }
-  }
-}
-
 /**
- * Strict variant for app start, where a failure must not read as "no PIN".
- * A reply without true or false counts as a failure.
+ * Check whether a PIN is set. Throws on failure, which must not read as "no
+ * PIN". A reply without true or false counts as a failure.
  */
 export async function getPinStatusStrict(options) {
   const status = await fetchJsonStrict(`${API_URL}/security/pin/status`, options)
@@ -516,7 +505,7 @@ export async function getPinStatusStrict(options) {
   return status
 }
 
-/** Set (or change) the PIN + recovery passphrase. */
+/** Set the first PIN + recovery passphrase. The error's `status` is 409 when a PIN already exists. */
 export async function setPin(pin, recoveryPassphrase) {
   const res = await fetch(`${API_URL}/security/pin/set`, {
     method: 'POST',
@@ -525,7 +514,7 @@ export async function setPin(pin, recoveryPassphrase) {
   })
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
-    throw new Error(data.detail || `Error ${res.status}`)
+    throw Object.assign(new Error(data.detail || `Error ${res.status}`), { status: res.status })
   }
   return await res.json()
 }

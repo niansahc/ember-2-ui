@@ -20,7 +20,7 @@ import {
   updatePreferences,
   getThinking,
   setThinking,
-  getPinStatus,
+  getPinStatusStrict,
   getLodestone,
   updateLodestone,
   getDiskEncryption,
@@ -50,6 +50,7 @@ import {
   MODEL_LIST_COPY,
   PREFERENCES_COPY,
 } from '../../utils/settingsCopy.js'
+import { PIN_COPY } from '../../utils/pinCopy.js'
 import { useAppearance } from '../../contexts/AppearanceContext.jsx'
 import StylePackPicker from './StylePackPicker.jsx'
 import Segmented from './Segmented.jsx'
@@ -203,7 +204,9 @@ export default memo(function Settings({
   const [vaultStorage, setVaultStorage] = useState(null)
 
   // ── Security tab state ──
-  const [securityPinSet, setSecurityPinSet] = useState(false)
+  // 'loading' | 'error' | 'set' | 'unset'. pinSeq drops a stale reply.
+  const [pinStatus, setPinStatus] = useState('loading')
+  const pinSeq = useRef(0)
   const [diskEncryption, setDiskEncryption] = useState(null)      // null = not yet fetched
   const [lockOnLaunch, setLockOnLaunch] = useState(false)
   const [idleLockEnabled, setIdleLockEnabled] = useState(false)
@@ -294,11 +297,24 @@ export default memo(function Settings({
     }
   }
 
+  // Separate from preferences, so a failed load there does not read as "no PIN".
+  async function loadPinStatus() {
+    const seq = ++pinSeq.current
+    setPinStatus('loading')
+    try {
+      const status = await getPinStatusStrict()
+      if (seq === pinSeq.current) setPinStatus(status.pin_set ? 'set' : 'unset')
+    } catch {
+      if (seq === pinSeq.current) setPinStatus('error')
+    }
+  }
+
   useEffect(() => {
     if (!isOpen) return
     let ignore = false
 
     loadModels()
+    loadPinStatus()
 
     // Check provider key status
     async function checkProviders() {
@@ -314,14 +330,6 @@ export default memo(function Settings({
       if (!ignore) setProviderStatus(status)
     }
     checkProviders()
-
-    // Separate from preferences, so a failed load there does not read as
-    // "no PIN".
-    async function loadPinStatus() {
-      const pinStatus = await getPinStatus()
-      if (!ignore) setSecurityPinSet(pinStatus.pin_set)
-    }
-    loadPinStatus()
 
     // Load conversational style preference
     async function loadPreferences() {
@@ -372,7 +380,7 @@ export default memo(function Settings({
     // avoids 2 unnecessary API calls when the user opens Settings to a
     // different tab (the common case).
 
-    return () => { ignore = true; modelsSeq.current++ }
+    return () => { ignore = true; modelsSeq.current++; pinSeq.current++ }
   }, [isOpen])
 
   // Thinking setting. Fetched on open, independent of the model list: the
@@ -995,7 +1003,14 @@ export default memo(function Settings({
                 </div>
               )}
 
-              {!securityPinSet && (
+              {pinStatus === 'error' && (
+                <div className="settings-pin-error" role="alert">
+                  <p className="settings-row-error">{PIN_COPY.checkError}</p>
+                  <button className="settings-action-btn" onClick={loadPinStatus}>{PIN_COPY.retry}</button>
+                </div>
+              )}
+
+              {pinStatus === 'unset' && (
                 <button
                   className="settings-action-btn"
                   onClick={() => { onClose(); onRequestPinSetup() }}
@@ -1004,7 +1019,7 @@ export default memo(function Settings({
                 </button>
               )}
 
-              {securityPinSet && (
+              {pinStatus === 'set' && (
                 <button
                   className="settings-action-btn"
                   data-testid="settings-change-pin"
