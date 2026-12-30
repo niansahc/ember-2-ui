@@ -241,6 +241,14 @@ async function mockConversationTurns(page, respond) {
   })
 }
 
+/** Accept every PATCH /v1/preferences, which otherwise gets the catch-all 404. */
+async function mockPreferenceSaves(page) {
+  await page.route('**/v1/preferences', async (route, request) => {
+    if (request.method() !== 'PATCH') return route.fallback()
+    await route.fulfill({ json: request.postDataJSON() })
+  })
+}
+
 /** A promise plus its resolver, for holding a mocked route open. */
 function gate() {
   let release
@@ -248,4 +256,4 @@ function gate() {
   return { promise, release }
 }
 
-module.exports = { mockBootstrap, mockConversationTurns, gate }
+module.exports = { mockBootstrap, mockConversationTurns, mockPreferenceSaves, gate }

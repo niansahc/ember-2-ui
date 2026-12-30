@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { getModelStrict, getPinStatusStrict, getPreferencesStrict, streamChat,readMemories, searchMemories, semanticSearch, debugContext, verifyPin } from './ember.js'
+import { getModelStrict, getPinStatusStrict, getPreferencesStrict, streamChat,readMemories, searchMemories, semanticSearch, debugContext, updatePreferences, verifyPin } from './ember.js'
 
 // Build a fake fetch Response whose body streams the given SSE frames as one
 // chunk, terminated by [DONE]. Mirrors the wire format ember.js parses:
@@ -266,5 +266,19 @@ describe('recoverPin API key', () => {
 
   it('control: a build without a key sends no Authorization header', async () => {
     expect(await sentHeaders('')).not.toHaveProperty('Authorization')
+  })
+})
+
+describe('updatePreferences', () => {
+  it('throws on a refused save and on a network error', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 503, json: async () => ({}) })
+    await expect(updatePreferences({ web_search: true })).rejects.toThrow('API error 503')
+    global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    await expect(updatePreferences({ web_search: true })).rejects.toThrow()
+  })
+
+  it('control: a good save returns the reply', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ web_search: true }) })
+    expect(await updatePreferences({ web_search: true })).toEqual({ web_search: true })
   })
 })

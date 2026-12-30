@@ -50,6 +50,7 @@ import {
   MODEL_LIST_COPY,
   PREFERENCES_COPY,
 } from '../../utils/settingsCopy.js'
+import { createPrefSaves } from '../../utils/prefSaves.js'
 import { PIN_COPY } from '../../utils/pinCopy.js'
 import { useAppearance } from '../../contexts/AppearanceContext.jsx'
 import StylePackPicker from './StylePackPicker.jsx'
@@ -156,6 +157,9 @@ export default memo(function Settings({
   // 'loading' | 'error' | 'ready', for every row backed by preferences. Until
   // 'ready' the values below are fallbacks, so no row shows them.
   const [prefsStatus, setPrefsStatus] = useState('loading')
+  const [prefSaves] = useState(createPrefSaves)
+  const [prefErrors, setPrefErrors] = useState({})                // { key: true } after a refused save
+  const [surveyError, setSurveyError] = useState(false)
 
   // ── General tab state ──
   const [webSearch, setWebSearch] = useState(true)
@@ -232,6 +236,29 @@ export default memo(function Settings({
   const [lodestoneExpanded, setLodestoneExpanded] = useState(false)
   const [lodestoneAdding, setLodestoneAdding] = useState(null)    // category key when adding a new record
   const [lodestoneAddValue, setLodestoneAddValue] = useState('')
+
+  const prefSetters = {
+    conversational_style: setTone,
+    lock_on_launch: setLockOnLaunch,
+    idle_lock_enabled: setIdleLockEnabled,
+    idle_timeout: setIdleTimeout,
+    deviation_enabled: setDeviationEnabled,
+    web_search: setWebSearch,
+    web_search_autonomous: setWebSearchAutonomous,
+    context_length: setContextLength,
+    vision_enabled: setVisionEnabled,
+    vision_model: setVisionModel,
+  }
+
+  async function savePref(key, value) {
+    setPrefErrors((prev) => ({ ...prev, [key]: false }))
+    const outcome = await prefSaves.save(key, value, { send: updatePreferences, show: prefSetters[key] })
+    if (outcome === 'refused') setPrefErrors((prev) => ({ ...prev, [key]: true }))
+  }
+
+  const prefError = (key) => prefErrors[key] && (
+    <p className="settings-row-error" role="alert">{PREFERENCES_COPY.saveError}</p>
+  )
 
   // Switch to requested tab when Settings opens with initialTab
   useEffect(() => {
@@ -334,31 +361,37 @@ export default memo(function Settings({
     // Load conversational style preference
     async function loadPreferences() {
       setPrefsStatus('loading')
+      setPrefErrors({})
+      setSurveyError(false)
       try {
         const prefs = await getPreferencesStrict()
         if (ignore) return
-        if (prefs.conversational_style) setTone(prefs.conversational_style)
-        setLockOnLaunch(prefs.lock_on_launch || false)
-        setIdleLockEnabled(prefs.idle_lock_enabled || false)
-        setIdleTimeout(prefs.idle_timeout || 15)
-        setDeviationEnabled(prefs.deviation_enabled || false)
-        setWebSearch(prefs.web_search !== false)
-        setWebSearchAutonomous(prefs.web_search_autonomous || false)
-        setContextLength(prefs.context_length)
-
         // Vision (issue #131). Preferences is the source of truth; the old
         // localStorage keys are only a seed for users upgrading from the
         // localStorage-only build. When prefs carries neither vision key we
         // push the local values up once; see visionSettings.js for why we
         // leave the localStorage keys in place rather than deleting them.
         const vision = resolveVisionSettings(prefs, readLegacyVisionSettings())
-        setVisionEnabled(vision.enabled)
-        setVisionModel(vision.model)
+        const values = {
+          conversational_style: prefs.conversational_style || 'balanced',
+          lock_on_launch: prefs.lock_on_launch || false,
+          idle_lock_enabled: prefs.idle_lock_enabled || false,
+          idle_timeout: prefs.idle_timeout || 15,
+          deviation_enabled: prefs.deviation_enabled || false,
+          web_search: prefs.web_search !== false,
+          web_search_autonomous: prefs.web_search_autonomous || false,
+          context_length: prefs.context_length,
+          vision_enabled: vision.enabled,
+          vision_model: vision.model,
+        }
+        prefSaves.load(values)
+        for (const [key, value] of Object.entries(values)) prefSetters[key](value)
         if (vision.needsPromotion) {
+          // Silent: the keys stay missing, so the next open tries again.
           updatePreferences({
             vision_enabled: vision.enabled,
             vision_model: vision.model,
-          })
+          }).catch(() => {})
         }
         setPrefsStatus('ready')
       } catch {
@@ -810,10 +843,7 @@ export default memo(function Settings({
                         value={opt.value}
                         checked={prefsReady && tone === opt.value}
                         disabled={!prefsReady}
-                        onChange={() => {
-                          setTone(opt.value)
-                          updatePreferences({ conversational_style: opt.value })
-                        }}
+                        onChange={() => savePref('conversational_style', opt.value)}
                         className="sr-only"
                       />
                       <span className="settings-style-label">{opt.label}</span>
@@ -821,6 +851,7 @@ export default memo(function Settings({
                     </label>
                   ))}
                 </div>
+                {prefError('conversational_style')}
               </div>
 
             </div>
@@ -955,12 +986,10 @@ export default memo(function Settings({
                   label="Toggle lock on launch"
                   ready={prefsReady}
                   on={lockOnLaunch}
-                  onChange={(next) => {
-                    setLockOnLaunch(next)
-                    updatePreferences({ lock_on_launch: next })
-                  }}
+                  onChange={(next) => savePref('lock_on_launch', next)}
                 />
               </div>
+              {prefError('lock_on_launch')}
 
               <div className={`settings-row${prefsRowClass}`}>
                 <div className="settings-row-info">
@@ -971,12 +1000,10 @@ export default memo(function Settings({
                   label="Toggle idle lock"
                   ready={prefsReady}
                   on={idleLockEnabled}
-                  onChange={(next) => {
-                    setIdleLockEnabled(next)
-                    updatePreferences({ idle_lock_enabled: next })
-                  }}
+                  onChange={(next) => savePref('idle_lock_enabled', next)}
                 />
               </div>
+              {prefError('idle_lock_enabled')}
 
               {prefsReady && idleLockEnabled && (
                 <div className="settings-row settings-row-nested">
@@ -987,11 +1014,7 @@ export default memo(function Settings({
                   <select
                     className="settings-select"
                     value={idleTimeout}
-                    onChange={(e) => {
-                      const val = Number(e.target.value)
-                      setIdleTimeout(val)
-                      updatePreferences({ idle_timeout: val })
-                    }}
+                    onChange={(e) => savePref('idle_timeout', Number(e.target.value))}
                     aria-label="Idle timeout minutes"
                   >
                     <option value={5}>5 min</option>
@@ -1002,6 +1025,7 @@ export default memo(function Settings({
                   </select>
                 </div>
               )}
+              {prefsReady && idleLockEnabled && prefError('idle_timeout')}
 
               {pinStatus === 'error' && (
                 <div className="settings-pin-error" role="alert">
@@ -1236,13 +1260,22 @@ export default memo(function Settings({
               <button
                 className="settings-action-btn lodestone-survey-btn"
                 onClick={async () => {
-                  await updatePreferences({ onboarding_complete: false })
+                  setSurveyError(false)
+                  try {
+                    await updatePreferences({ onboarding_complete: false })
+                  } catch {
+                    setSurveyError(true)
+                    return
+                  }
                   onClose()
                   window.location.reload()
                 }}
               >
                 Edit Onboarding Survey
               </button>
+              {surveyError && (
+                <p className="settings-row-error" role="alert">{PREFERENCES_COPY.surveyError}</p>
+              )}
 
               <button
                 className="lodestone-expand-btn"
@@ -1411,12 +1444,10 @@ export default memo(function Settings({
                   label="Toggle web search"
                   ready={prefsReady}
                   on={webSearch}
-                  onChange={(next) => {
-                    setWebSearch(next)
-                    updatePreferences({ web_search: next })
-                  }}
+                  onChange={(next) => savePref('web_search', next)}
                 />
               </div>
+              {prefError('web_search')}
 
               {/* Ask-first toggle: re-enabled in v0.17 once the ADR-034
                   classifier shipped on the backend. When web search is off
@@ -1450,14 +1481,12 @@ export default memo(function Settings({
                     type="checkbox" role="switch"
                     checked={prefsReady && webSearchAutonomous}
                     disabled={!prefsReady || !webSearch}
-                    onChange={(e) => {
-                      setWebSearchAutonomous(e.target.checked)
-                      updatePreferences({ web_search_autonomous: e.target.checked })
-                    }}
+                    onChange={(e) => savePref('web_search_autonomous', e.target.checked)}
                   />
                   <span className="toggle-track" />
                 </label>
               </div>
+              {prefError('web_search_autonomous')}
 
               <hr className="settings-divider" />
 
@@ -1472,12 +1501,10 @@ export default memo(function Settings({
                   label="Toggle vision model"
                   ready={prefsReady}
                   on={visionEnabled}
-                  onChange={(next) => {
-                    setVisionEnabled(next)
-                    updatePreferences({ vision_enabled: next })
-                  }}
+                  onChange={(next) => savePref('vision_enabled', next)}
                 />
               </div>
+              {prefError('vision_enabled')}
 
               {prefsReady && visionEnabled && (
                 <div className="settings-row settings-row-nested">
@@ -1488,10 +1515,7 @@ export default memo(function Settings({
                   <select
                     className="settings-select"
                     value={visionModel}
-                    onChange={(e) => {
-                      setVisionModel(e.target.value)
-                      updatePreferences({ vision_model: e.target.value })
-                    }}
+                    onChange={(e) => savePref('vision_model', e.target.value)}
                     aria-label="Vision model"
                   >
                     {visionModels.length > 0 ? (
@@ -1504,6 +1528,7 @@ export default memo(function Settings({
                   </select>
                 </div>
               )}
+              {prefsReady && visionEnabled && prefError('vision_model')}
 
               <hr className="settings-divider" />
 
@@ -1520,11 +1545,7 @@ export default memo(function Settings({
                   className="settings-select"
                   value={contextRow.value}
                   disabled={contextRow.disabled}
-                  onChange={(e) => {
-                    const val = contextLengthPatchValue(e.target.value)
-                    setContextLength(val)
-                    updatePreferences({ context_length: val })
-                  }}
+                  onChange={(e) => savePref('context_length', contextLengthPatchValue(e.target.value))}
                   aria-label="Context length tokens"
                 >
                   {contextRow.options.map((o) => (
@@ -1532,6 +1553,7 @@ export default memo(function Settings({
                   ))}
                 </select>
               </div>
+              {prefError('context_length')}
 
               <div className={`settings-row${prefsRowClass}`}>
                 <div className="settings-row-info">
@@ -1554,12 +1576,10 @@ export default memo(function Settings({
                   label="Toggle deviation detection"
                   ready={prefsReady}
                   on={deviationEnabled}
-                  onChange={(next) => {
-                    setDeviationEnabled(next)
-                    updatePreferences({ deviation_enabled: next })
-                  }}
+                  onChange={(next) => savePref('deviation_enabled', next)}
                 />
               </div>
+              {prefError('deviation_enabled')}
 
             </div>
           )}

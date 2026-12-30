@@ -3,7 +3,7 @@
 // web search that controls whether Ember asks before searching.
 
 const { test, expect } = require('@playwright/test')
-const { mockBootstrap } = require('./helpers/mock-bootstrap.cjs')
+const { mockBootstrap, mockPreferenceSaves } = require('./helpers/mock-bootstrap.cjs')
 
 test.describe('Ask-First Toggle', () => {
   test('toggle exists in Features tab', async ({ page }) => {
@@ -64,12 +64,10 @@ test.describe('Ask-First Toggle', () => {
     await mockBootstrap(page, {
       preferences: { web_search: true, web_search_autonomous: true },
     })
+    // A refused save would put the toggle back.
+    await mockPreferenceSaves(page)
 
-    // Capture PATCHes passively via page.on instead of registering a second
-    // page.route — chaining a route alongside mockBootstrap fights the
-    // panel-load timing in this test environment. The PATCH still goes
-    // through to the backend (mockBootstrap explicitly continues non-GET
-    // for `/v1/preferences`), and we just record the body off the wire.
+    // Record the PATCH bodies off the wire.
     const patchBodies = []
     page.on('request', (req) => {
       if (

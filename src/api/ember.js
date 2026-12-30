@@ -673,26 +673,22 @@ export function getPreferencesStrict(options) {
   return fetchJsonStrict(`${API_URL}/preferences`, options)
 }
 
-/** Partial-update preferences (PATCH merge). Returns {} on failure. */
+/** Partial-update preferences (PATCH merge). Throws on failure. */
 export async function updatePreferences(updates) {
-  try {
-    const res = await fetch(`${API_URL}/preferences`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify(updates),
-    })
-    if (!res.ok) return {}
-    return await res.json()
-  } catch {
-    return {}
-  }
+  const res = await fetch(`${API_URL}/preferences`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(updates),
+  })
+  if (!res.ok) throw new Error(`API error ${res.status}`)
+  return await res.json()
 }
 
 // ---------------------------------------------------------------------------
 // Thinking setting (ember-2 PR #316)
 // ---------------------------------------------------------------------------
 //
-// Unlike getPreferences/updatePreferences these THROW on failure. The toggle
+// Unlike getPreferences these THROW on failure. The toggle
 // needs to tell "off" from "couldn't read" and to roll back a failed write, and
 // a soft-fail to {} can do neither (ADR 0003: surface failures).
 
