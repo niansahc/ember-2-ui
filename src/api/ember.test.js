@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { getModelStrict, getPinStatusStrict, getPreferencesStrict, streamChat,readMemories, searchMemories, semanticSearch, debugContext } from './ember.js'
+import { getModelStrict, getPinStatusStrict, getPreferencesStrict, streamChat,readMemories, searchMemories, semanticSearch, debugContext, verifyPin } from './ember.js'
 
 // Build a fake fetch Response whose body streams the given SSE frames as one
 // chunk, terminated by [DONE]. Mirrors the wire format ember.js parses:
@@ -214,5 +214,33 @@ describe('getPinStatusStrict without true or false', () => {
   it.each([[true], [false]])('control: returns pin_set %s', async (pin_set) => {
     reply({ pin_set })
     expect(await getPinStatusStrict()).toEqual({ pin_set })
+  })
+})
+
+describe('verifyPin', () => {
+  const reply = (status, body) => ({ ok: status < 400, status, json: async () => body })
+
+  it.each([[503], [500], [400]])('throws on %i instead of reporting a wrong PIN', async (status) => {
+    global.fetch = vi.fn().mockResolvedValue(reply(status, { detail: 'synthetic' }))
+    await expect(verifyPin('0000')).rejects.toThrow(`API error ${status}`)
+  })
+
+  it('throws on a network error', async () => {
+    global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    await expect(verifyPin('0000')).rejects.toThrow()
+  })
+
+  it.each([[{}], [null], [{ valid: 'true' }]])('throws on a reply without true or false: %j', async (body) => {
+    global.fetch = vi.fn().mockResolvedValue(reply(200, body))
+    await expect(verifyPin('0000')).rejects.toThrow('true or false')
+  })
+
+  it('control: true, false and 429 do not throw', async () => {
+    global.fetch = vi.fn().mockResolvedValue(reply(200, { valid: true }))
+    expect(await verifyPin('0000')).toEqual({ valid: true })
+    global.fetch = vi.fn().mockResolvedValue(reply(200, { valid: false, remaining_attempts: 2 }))
+    expect(await verifyPin('0000')).toEqual({ valid: false, remaining_attempts: 2 })
+    global.fetch = vi.fn().mockResolvedValue(reply(429, {}))
+    expect(await verifyPin('0000')).toEqual({ valid: false, locked: true })
   })
 })

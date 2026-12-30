@@ -316,17 +316,24 @@ export async function getModel() {
   }
 }
 
-// Throws on a non-2xx, a network error, or no answer within timeoutMs.
-async function fetchJsonStrict(url, { timeoutMs = 8000 } = {}) {
+/** Run a request, aborting it when nothing answers within timeoutMs. */
+async function withTimeout(timeoutMs, request) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
   try {
-    const res = await fetch(url, { headers: authHeaders(), signal: ctrl.signal })
-    if (!res.ok) throw new Error(`API error ${res.status}`)
-    return await res.json()
+    return await request(ctrl.signal)
   } finally {
     clearTimeout(timer)
   }
+}
+
+// Throws on a non-2xx, a network error, or no answer within timeoutMs.
+function fetchJsonStrict(url, { timeoutMs = 8000 } = {}) {
+  return withTimeout(timeoutMs, async (signal) => {
+    const res = await fetch(url, { headers: authHeaders(), signal })
+    if (!res.ok) throw new Error(`API error ${res.status}`)
+    return await res.json()
+  })
 }
 
 /**
@@ -524,16 +531,23 @@ export async function setPin(pin, recoveryPassphrase) {
  * 429 = rate-limited lockout (5 min); the lock screen shows a
  * different UI state when `locked: true`, so we map it here
  * instead of throwing.
+ * Throws when the PIN could not be checked (any other error, no answer, or a
+ * reply without true or false): that must not read as a wrong PIN.
  */
-export async function verifyPin(pin) {
-  const res = await fetch(`${API_URL}/security/pin/verify`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ pin }),
+export function verifyPin(pin, { timeoutMs = 8000 } = {}) {
+  return withTimeout(timeoutMs, async (signal) => {
+    const res = await fetch(`${API_URL}/security/pin/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin }),
+      signal,
+    })
+    if (res.status === 429) return { valid: false, locked: true }
+    if (!res.ok) throw new Error(`API error ${res.status}`)
+    const result = await res.json()
+    if (typeof result?.valid !== 'boolean') throw new Error('PIN check reply has no true or false')
+    return result
   })
-  if (res.status === 429) return { valid: false, locked: true }
-  if (!res.ok) return { valid: false }
-  return await res.json()
 }
 
 /**
