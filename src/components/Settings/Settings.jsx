@@ -161,16 +161,35 @@ export default memo(function Settings({
   const [prefSaves] = useState(createPrefSaves)
   const [prefErrors, setPrefErrors] = useState({})                // { key: true } after a refused save
   const [surveyError, setSurveyError] = useState(false)
+  // Keyed by backend name, so loads and saves need no per-setting wiring.
+  // Vision lives here too (issue #131), not in localStorage.
+  const [prefValues, setPrefValues] = useState({
+    conversational_style: 'balanced',
+    lock_on_launch: false,
+    idle_lock_enabled: false,
+    idle_timeout: 15,
+    deviation_enabled: false,
+    web_search: true,
+    web_search_autonomous: false,
+    context_length: undefined, // none from the backend keeps the row disabled
+    vision_enabled: true,
+    vision_model: DEFAULT_VISION_MODEL,
+  })
+  const {
+    conversational_style: tone,
+    lock_on_launch: lockOnLaunch,
+    idle_lock_enabled: idleLockEnabled,
+    idle_timeout: idleTimeout,
+    deviation_enabled: deviationEnabled,
+    web_search: webSearch,
+    web_search_autonomous: webSearchAutonomous,
+    context_length: contextLength,
+    vision_enabled: visionEnabled,
+    vision_model: visionModel,
+  } = prefValues
 
   // ── General tab state ──
-  const [webSearch, setWebSearch] = useState(true)
-  const [tone, setTone] = useState('balanced')
   const [currentModel, setCurrentModel] = useState('')
-  // Vision now lives in backend preferences (issue #131), not localStorage.
-  // These are just the pre-fetch defaults; loadPreferences() below fills in
-  // the real values the same way tone/deviationEnabled/webSearch do.
-  const [visionEnabled, setVisionEnabled] = useState(true)
-  const [visionModel, setVisionModel] = useState(DEFAULT_VISION_MODEL)
   const [localModels, setLocalModels] = useState([])
   // Split generation host (ember-2 #170): null means no split is configured
   // and text generation falls back to `available` (localModels), same as
@@ -213,9 +232,6 @@ export default memo(function Settings({
   const [pinStatus, setPinStatus] = useState('loading')
   const pinSeq = useRef(0)
   const [diskEncryption, setDiskEncryption] = useState(null)      // null = not yet fetched
-  const [lockOnLaunch, setLockOnLaunch] = useState(false)
-  const [idleLockEnabled, setIdleLockEnabled] = useState(false)
-  const [idleTimeout, setIdleTimeout] = useState(15)
 
   // ── Developer tab state ──
   const [devMode, setDevMode] = useState(false)
@@ -228,10 +244,6 @@ export default memo(function Settings({
   const vaultEpochRef = useRef(0)
 
   // ── Features tab state ──
-  const [deviationEnabled, setDeviationEnabled] = useState(false)
-  const [webSearchAutonomous, setWebSearchAutonomous] = useState(false)
-  // undefined when the backend sends none, which keeps the row disabled.
-  const [contextLength, setContextLength] = useState(undefined)
   const [contextLengthDefault, setContextLengthDefault] = useState(null)
 
   // ── Lodestone panel state (Memory tab) ──
@@ -242,22 +254,12 @@ export default memo(function Settings({
   const [lodestoneAdding, setLodestoneAdding] = useState(null)    // category key when adding a new record
   const [lodestoneAddValue, setLodestoneAddValue] = useState('')
 
-  const prefSetters = {
-    conversational_style: setTone,
-    lock_on_launch: setLockOnLaunch,
-    idle_lock_enabled: setIdleLockEnabled,
-    idle_timeout: setIdleTimeout,
-    deviation_enabled: setDeviationEnabled,
-    web_search: setWebSearch,
-    web_search_autonomous: setWebSearchAutonomous,
-    context_length: setContextLength,
-    vision_enabled: setVisionEnabled,
-    vision_model: setVisionModel,
-  }
-
   async function savePref(key, value) {
     setPrefErrors((prev) => ({ ...prev, [key]: false }))
-    const outcome = await prefSaves.save(key, value, { send: updatePreferences, show: prefSetters[key] })
+    const outcome = await prefSaves.save(key, value, {
+      send: updatePreferences,
+      show: (shown) => setPrefValues((prev) => ({ ...prev, [key]: shown })),
+    })
     if (outcome === 'saved') onPreferenceSaved?.({ [key]: value })
     if (outcome === 'refused') setPrefErrors((prev) => ({ ...prev, [key]: true }))
   }
@@ -421,7 +423,7 @@ export default memo(function Settings({
           vision_model: vision.model,
         }
         prefSaves.load(values)
-        for (const [key, value] of Object.entries(values)) prefSetters[key](value)
+        setPrefValues(values)
         if (vision.needsPromotion) {
           // Silent: the keys stay missing, so the next open tries again.
           updatePreferences({
