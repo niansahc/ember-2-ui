@@ -11,8 +11,9 @@
  * counter only appears when 3 or fewer tries are left; no need to scare
  * anyone who mistyped once.
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { verifyPin, recoverPin } from '../../api/ember.js'
+import { PIN_COPY } from '../../utils/pinCopy.js'
 import emberMascot from '../../../assets/ember-mascot.png'
 import './LockScreen.css'
 
@@ -23,6 +24,8 @@ export default function LockScreen({ onUnlock }) {
   const [shake, setShake] = useState(false)              // CSS shake animation trigger
   const [remainingAttempts, setRemainingAttempts] = useState(null)
   const [locked, setLocked] = useState(false)             // true = 5-min rate-limit lockout
+  const [checking, setChecking] = useState(false)
+  const checkingRef = useRef(false)                       // blocks a second submit before the re-render
 
   // ── Recovery flow state (only active when showRecovery is true) ──
   const [showRecovery, setShowRecovery] = useState(false)
@@ -35,9 +38,21 @@ export default function LockScreen({ onUnlock }) {
   /** Verify the entered PIN. On failure: shake, show error, track attempts. */
   async function handleUnlock(e) {
     e.preventDefault()
-    if (!pin.trim() || locked) return
+    if (!pin.trim() || locked || checkingRef.current) return
 
-    const result = await verifyPin(pin)
+    checkingRef.current = true
+    setChecking(true)
+    setError('')
+    let result
+    try {
+      result = await verifyPin(pin)
+    } catch {
+      setError(PIN_COPY.verifyFailed)
+      return
+    } finally {
+      checkingRef.current = false
+      setChecking(false)
+    }
     if (result.valid) {
       onUnlock()
       return
@@ -164,7 +179,7 @@ export default function LockScreen({ onUnlock }) {
           {remainingAttempts !== null && remainingAttempts <= 3 && !locked && (
             <p className="lock-attempts">{remainingAttempts} attempt{remainingAttempts !== 1 ? 's' : ''} remaining</p>
           )}
-          <button type="submit" className="lock-btn" disabled={locked || !pin.trim()}>
+          <button type="submit" className="lock-btn" disabled={locked || checking || !pin.trim()}>
             Unlock
           </button>
         </form>

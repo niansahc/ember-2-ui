@@ -18,12 +18,13 @@ describe('mock module surface', () => {
     // A fabricated model list is the same defect (ADR 0003): a failed /model
     // surfaces an error state instead.
     expect(mock.mockGetOllamaModels).toBeUndefined()
+    // The splash probe: a dead backend must not open the app.
+    expect(mock.mockCheckConnection).toBeUndefined()
   })
 
   it('still exports the surfaces where a mock is harmless', () => {
     // These describe app chrome, not the user's own data, and a wrong answer
     // from any of them is visibly wrong rather than quietly plausible.
-    expect(typeof mock.mockCheckConnection).toBe('function')
     expect(typeof mock.mockGetProjects).toBe('function')
     expect(typeof mock.mockGetConversations).toBe('function')
   })

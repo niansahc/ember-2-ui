@@ -43,6 +43,11 @@ const PREFS_UNKNOWN = {
   web_search: false,
 }
 
+const lockPrefsFrom = (prefs) => ({
+  idle_timeout: prefs.idle_timeout || 15,
+  idle_lock_enabled: prefs.idle_lock_enabled || false,
+})
+
 /** Forget the saved active conversation. localStorage can throw (private mode), so never let it. */
 function forgetSavedSession() {
   try { localStorage.removeItem(SAVED_SESSION_KEY) } catch {}
@@ -90,7 +95,7 @@ export default function App() {
   const [userName, setUserName] = useState(null)
   const [hasOnboarded, setHasOnboarded] = useState(false)
   const [pinIsSet, setPinIsSet] = useState(false)
-  const [lockPrefs, setLockPrefs] = useState({ lock_on_launch: false, idle_timeout: 15 })
+  const [lockPrefs, setLockPrefs] = useState({ idle_timeout: 15 })
   const [devMode, setDevMode] = useState(false)
   const [devVaultLabel, setDevVaultLabel] = useState(null)
   // Bumped on every vault swap; used as Sidebar's key so it remounts and
@@ -114,8 +119,25 @@ export default function App() {
   const [overflowOpen, setOverflowOpen] = useState(false)
   const overflowRef = useRef(null)
 
-  // Guided first-run tour: shows once for new users, only when not locked
-  useTour(appOpen && !showPinSetup)
+  // Guided first-run tour: shows once for new users, when nothing covers the app
+  useTour(
+    appOpen && !showOnboarding && !showPinSetup && !showPinChange &&
+    !settingsOpen && !aboutOpen && !bugReportOpen,
+  )
+
+  /**
+   * Take over everything App keeps from a preferences load. `identity` is a
+   * free-form string like "Alex, they/them": the Chat component parses out the
+   * first name at render time.
+   */
+  function applyPreferences(prefs) {
+    setLockPrefs(lockPrefsFrom(prefs))
+    setHasOnboarded(!!prefs.onboarding_complete)
+    setUserName(prefs.onboarding_profile_answers?.identity || null)
+    // feature flags for header icons
+    setWebSearchOn(prefs.web_search !== false)
+    setDeviationOn(prefs.deviation_enabled || false)
+  }
 
   // Check PIN status and lock preferences on app load
   useEffect(() => {
@@ -132,16 +154,10 @@ export default function App() {
         setPrefsFailed(!loadedPrefs)
         setStartCheck('ready')
         const prefs = loadedPrefs ?? PREFS_UNKNOWN
-
-        const lp = {
-          lock_on_launch: prefs.lock_on_launch || false,
-          idle_timeout: prefs.idle_timeout || 15,
-          idle_lock_enabled: prefs.idle_lock_enabled || false,
-        }
-        setLockPrefs(lp)
+        applyPreferences(prefs)
 
         // Lock on launch if PIN is set and lock_on_launch is enabled
-        if (pinStatus.pin_set && lp.lock_on_launch) {
+        if (pinStatus.pin_set && prefs.lock_on_launch) {
           setIsLocked(true)
         }
 
@@ -153,21 +169,11 @@ export default function App() {
           })
           setShowOnboarding(true)
         }
-        // For returning users, capture data used by the personalized
-        // chat-empty greeting. `identity` is a free-form string like
-        // "Alex, they/them": the Chat component parses out the first
-        // name at render time.
-        setHasOnboarded(!!prefs.onboarding_complete)
-        setUserName(prefs.onboarding_profile_answers?.identity || null)
 
         // Show PIN setup prompt for new users (once, after tour)
         if (!pinStatus.pin_set && !prefs.pin_setup_dismissed && prefs.first_run_tour_complete) {
           setShowPinSetup(true)
         }
-
-        // feature flags for header icons
-        setWebSearchOn(prefs.web_search !== false)
-        setDeviationOn(prefs.deviation_enabled || false)
       } catch {
         if (!cancelled) setStartCheck('pin-failed')
       }
@@ -309,15 +315,24 @@ export default function App() {
   }, [appOpen, loadConversation, clearMessages])
 
   /**
-   * Re-read the preferences behind the header icons. A failed load keeps the
-   * icons as they are; a good one also clears the start-up failure banner.
+   * Re-read the preferences. A failed load keeps what is in hand; a good one
+   * also clears the start-up failure banner. prefsSeq drops an older reply.
    */
-  function refreshFeatureFlags() {
+  const prefsSeq = useRef(0)
+  function refreshPreferences() {
+    const seq = ++prefsSeq.current
     getPreferencesStrict().then((prefs) => {
-      setWebSearchOn(prefs.web_search !== false)
-      setDeviationOn(prefs.deviation_enabled || false)
+      if (seq !== prefsSeq.current) return
+      applyPreferences(prefs)
       setPrefsFailed(false)
     }).catch(() => {})
+  }
+
+  /** A saved lock setting applies at once; the re-read outdates any reply already on its way. */
+  function handlePreferenceSaved(change) {
+    if (!('idle_lock_enabled' in change || 'idle_timeout' in change)) return
+    setLockPrefs((prev) => ({ ...prev, ...change }))
+    refreshPreferences()
   }
 
   /**
@@ -345,7 +360,10 @@ export default function App() {
     forgetSavedSession()
     setVaultEpoch((n) => n + 1)
     // Preferences are per-vault, so the ones in hand are now the wrong ones.
-    refreshFeatureFlags()
+    // Until the new ones load, assume idle lock is on, as at app start.
+    setLockPrefs(lockPrefsFrom(PREFS_UNKNOWN))
+    setUserName(null)
+    refreshPreferences()
   }
 
   function handleNewConversation(projectId) {
@@ -434,6 +452,7 @@ export default function App() {
           setShowPinSetup(false)
           updatePreferences({ pin_setup_dismissed: true }).catch(() => {})
         }}
+        onAlreadySet={() => setPinIsSet(true)}
       />
     )
   }
@@ -673,12 +692,13 @@ export default function App() {
           // re-fetch model and feature prefs in case they changed in Settings
           const isNewestModel = claimModelReply()
           realGetModel().then((data) => { if (data.model && isNewestModel()) setModel(data.model) }).catch(() => {})
-          refreshFeatureFlags()
+          refreshPreferences()
         }}
         onOpenBugReport={() => { setBugReportOpen(true); setSettingsOpen(false) }}
         onOpenAbout={() => { setAboutOpen(true); setSettingsOpen(false) }}
         onModelChange={setModel}
         onVaultSwapped={handleVaultSwapped}
+        onPreferenceSaved={handlePreferenceSaved}
       />
 
       <BugReport

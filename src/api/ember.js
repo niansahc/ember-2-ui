@@ -25,6 +25,7 @@
  */
 
 import { isValidConversationId } from '../utils/conversationId.js'
+import { PIN_COPY } from '../utils/pinCopy.js'
 
 const API_URL = import.meta.env.VITE_EMBER_API_URL || '/v1'
 const API_KEY = import.meta.env.VITE_EMBER_API_KEY || ''
@@ -316,17 +317,24 @@ export async function getModel() {
   }
 }
 
-// Throws on a non-2xx, a network error, or no answer within timeoutMs.
-async function fetchJsonStrict(url, { timeoutMs = 8000 } = {}) {
+/** Run a request, aborting it when nothing answers within timeoutMs. */
+async function withTimeout(timeoutMs, request) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
   try {
-    const res = await fetch(url, { headers: authHeaders(), signal: ctrl.signal })
-    if (!res.ok) throw new Error(`API error ${res.status}`)
-    return await res.json()
+    return await request(ctrl.signal)
   } finally {
     clearTimeout(timer)
   }
+}
+
+// Throws on a non-2xx, a network error, or no answer within timeoutMs.
+function fetchJsonStrict(url, { timeoutMs = 8000 } = {}) {
+  return withTimeout(timeoutMs, async (signal) => {
+    const res = await fetch(url, { headers: authHeaders(), signal })
+    if (!res.ok) throw new Error(`API error ${res.status}`)
+    return await res.json()
+  })
 }
 
 /**
@@ -495,20 +503,9 @@ export async function moveConversationToProject(conversationId, projectId) {
 // Security / PIN
 // ---------------------------------------------------------------------------
 
-/** Check whether a PIN is set (unauthenticated, runs before unlock). */
-export async function getPinStatus() {
-  try {
-    const res = await fetch(`${API_URL}/security/pin/status`)
-    if (!res.ok) return { pin_set: false }
-    return await res.json()
-  } catch {
-    return { pin_set: false }
-  }
-}
-
 /**
- * Strict variant for app start, where a failure must not read as "no PIN".
- * A reply without true or false counts as a failure.
+ * Check whether a PIN is set. Throws on failure, which must not read as "no
+ * PIN". A reply without true or false counts as a failure.
  */
 export async function getPinStatusStrict(options) {
   const status = await fetchJsonStrict(`${API_URL}/security/pin/status`, options)
@@ -516,7 +513,7 @@ export async function getPinStatusStrict(options) {
   return status
 }
 
-/** Set (or change) the PIN + recovery passphrase. */
+/** Set the first PIN + recovery passphrase. The error's `status` is 409 when a PIN already exists. */
 export async function setPin(pin, recoveryPassphrase) {
   const res = await fetch(`${API_URL}/security/pin/set`, {
     method: 'POST',
@@ -525,7 +522,7 @@ export async function setPin(pin, recoveryPassphrase) {
   })
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
-    throw new Error(data.detail || `Error ${res.status}`)
+    throw Object.assign(new Error(data.detail || `Error ${res.status}`), { status: res.status })
   }
   return await res.json()
 }
@@ -535,34 +532,46 @@ export async function setPin(pin, recoveryPassphrase) {
  * 429 = rate-limited lockout (5 min); the lock screen shows a
  * different UI state when `locked: true`, so we map it here
  * instead of throwing.
+ * Throws when the PIN could not be checked (any other error, no answer, or a
+ * reply without true or false): that must not read as a wrong PIN.
  */
-export async function verifyPin(pin) {
-  const res = await fetch(`${API_URL}/security/pin/verify`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ pin }),
+export function verifyPin(pin, { timeoutMs = 8000 } = {}) {
+  return withTimeout(timeoutMs, async (signal) => {
+    const res = await fetch(`${API_URL}/security/pin/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin }),
+      signal,
+    })
+    if (res.status === 429) return { valid: false, locked: true }
+    if (!res.ok) throw new Error(`API error ${res.status}`)
+    const result = await res.json()
+    if (typeof result?.valid !== 'boolean') throw new Error('PIN check reply has no true or false')
+    return result
   })
-  if (res.status === 429) return { valid: false, locked: true }
-  if (!res.ok) return { valid: false }
-  return await res.json()
 }
 
 /**
  * Recovery flow: verify passphrase and set a new PIN.
- * HTTP error codes map to user-facing messages:
- *   429 → rate-limited lockout (5 min window)
- *   403 → wrong passphrase
+ * Throws with a user-facing message: the backend's own reason when it gives
+ * one as text, except 429 (rate-limited lockout, 5 min window).
  */
 export async function recoverPin(recoveryPassphrase, newPin) {
-  const res = await fetch(`${API_URL}/security/pin/recover`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ recovery_passphrase: recoveryPassphrase, new_pin: newPin }),
-  })
+  let res
+  try {
+    res = await fetch(`${API_URL}/security/pin/recover`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ recovery_passphrase: recoveryPassphrase, new_pin: newPin }),
+    })
+  } catch (cause) {
+    throw new Error(PIN_COPY.recoverFailed, { cause })
+  }
   if (res.status === 429) throw new Error('Too many attempts. Try again in 5 minutes.')
-  if (res.status === 403) throw new Error('Invalid recovery passphrase')
-  if (!res.ok) throw new Error(`Error ${res.status}`)
-  return await res.json()
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => null))?.detail
+    throw new Error(typeof detail === 'string' && detail ? detail : PIN_COPY.recoverFailed)
+  }
 }
 
 /**
@@ -664,26 +673,22 @@ export function getPreferencesStrict(options) {
   return fetchJsonStrict(`${API_URL}/preferences`, options)
 }
 
-/** Partial-update preferences (PATCH merge). Returns {} on failure. */
+/** Partial-update preferences (PATCH merge). Throws on failure. */
 export async function updatePreferences(updates) {
-  try {
-    const res = await fetch(`${API_URL}/preferences`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify(updates),
-    })
-    if (!res.ok) return {}
-    return await res.json()
-  } catch {
-    return {}
-  }
+  const res = await fetch(`${API_URL}/preferences`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(updates),
+  })
+  if (!res.ok) throw new Error(`API error ${res.status}`)
+  return await res.json()
 }
 
 // ---------------------------------------------------------------------------
 // Thinking setting (ember-2 PR #316)
 // ---------------------------------------------------------------------------
 //
-// Unlike getPreferences/updatePreferences these THROW on failure. The toggle
+// Unlike getPreferences these THROW on failure. The toggle
 // needs to tell "off" from "couldn't read" and to roll back a failed write, and
 // a soft-fail to {} can do neither (ADR 0003: surface failures).
 
@@ -906,9 +911,6 @@ export async function debugContext(message) {
   if (!res.ok) return null
   return await res.json()
 }
-
-/** True if an API key was found at boot; Splash uses this to skip auth warnings. */
-export const hasApiKey = !!API_KEY
 
 /** Build auth headers. Returns {} if no key; the request will still go out but the backend will reject it. */
 function authHeaders() {

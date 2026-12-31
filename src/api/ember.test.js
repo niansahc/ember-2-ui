@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { getModelStrict, getPinStatusStrict, getPreferencesStrict, streamChat,readMemories, searchMemories, semanticSearch, debugContext } from './ember.js'
+import { getModelStrict, getPinStatusStrict, getPreferencesStrict, streamChat,readMemories, searchMemories, semanticSearch, debugContext, updatePreferences, verifyPin } from './ember.js'
 
 // Build a fake fetch Response whose body streams the given SSE frames as one
 // chunk, terminated by [DONE]. Mirrors the wire format ember.js parses:
@@ -214,5 +214,71 @@ describe('getPinStatusStrict without true or false', () => {
   it.each([[true], [false]])('control: returns pin_set %s', async (pin_set) => {
     reply({ pin_set })
     expect(await getPinStatusStrict()).toEqual({ pin_set })
+  })
+})
+
+describe('verifyPin', () => {
+  const reply = (status, body) => ({ ok: status < 400, status, json: async () => body })
+
+  it.each([[503], [500], [400]])('throws on %i instead of reporting a wrong PIN', async (status) => {
+    global.fetch = vi.fn().mockResolvedValue(reply(status, { detail: 'synthetic' }))
+    await expect(verifyPin('0000')).rejects.toThrow(`API error ${status}`)
+  })
+
+  it('throws on a network error', async () => {
+    global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    await expect(verifyPin('0000')).rejects.toThrow()
+  })
+
+  it.each([[{}], [null], [{ valid: 'true' }]])('throws on a reply without true or false: %j', async (body) => {
+    global.fetch = vi.fn().mockResolvedValue(reply(200, body))
+    await expect(verifyPin('0000')).rejects.toThrow('true or false')
+  })
+
+  it('control: true, false and 429 do not throw', async () => {
+    global.fetch = vi.fn().mockResolvedValue(reply(200, { valid: true }))
+    expect(await verifyPin('0000')).toEqual({ valid: true })
+    global.fetch = vi.fn().mockResolvedValue(reply(200, { valid: false, remaining_attempts: 2 }))
+    expect(await verifyPin('0000')).toEqual({ valid: false, remaining_attempts: 2 })
+    global.fetch = vi.fn().mockResolvedValue(reply(429, {}))
+    expect(await verifyPin('0000')).toEqual({ valid: false, locked: true })
+  })
+})
+
+describe('recoverPin API key', () => {
+  async function sentHeaders(key) {
+    vi.stubEnv('VITE_EMBER_API_KEY', key)
+    vi.resetModules()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { recoverPin } = await import('./ember.js')
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) })
+    await recoverPin('synthetic passphrase', '0000')
+    return global.fetch.mock.calls[0][1].headers
+  }
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  it('is sent, because recovery is not a public path', async () => {
+    expect((await sentHeaders('synthetic-key')).Authorization).toBe('Bearer synthetic-key')
+  })
+
+  it('control: a build without a key sends no Authorization header', async () => {
+    expect(await sentHeaders('')).not.toHaveProperty('Authorization')
+  })
+})
+
+describe('updatePreferences', () => {
+  it('throws on a refused save and on a network error', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 503, json: async () => ({}) })
+    await expect(updatePreferences({ web_search: true })).rejects.toThrow('API error 503')
+    global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    await expect(updatePreferences({ web_search: true })).rejects.toThrow()
+  })
+
+  it('control: a good save returns the reply', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ web_search: true }) })
+    expect(await updatePreferences({ web_search: true })).toEqual({ web_search: true })
   })
 })

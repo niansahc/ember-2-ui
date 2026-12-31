@@ -7,10 +7,11 @@
  */
 import { useState } from 'react'
 import { setPin as apiSetPin } from '../../api/ember.js'
+import { PIN_COPY } from '../../utils/pinCopy.js'
 import emberMascot from '../../../assets/ember-mascot.png'
 import './PinSetup.css'
 
-export default function PinSetup({ onComplete, onSkip }) {
+export default function PinSetup({ onComplete, onSkip, onAlreadySet }) {
   const [step, setStep] = useState('intro') // intro, form, done
   const [pin, setPin] = useState('')
   const [confirmPin, setConfirmPin] = useState('')
@@ -59,7 +60,8 @@ export default function PinSetup({ onComplete, onSkip }) {
       setStep('done')
       setTimeout(() => onComplete(), 2000)
     } catch (err) {
-      setError(err.message)
+      if (err.status === 409) onAlreadySet()
+      setError(err.status === 409 ? PIN_COPY.alreadySet : err.message)
     } finally {
       setSaving(false)
     }

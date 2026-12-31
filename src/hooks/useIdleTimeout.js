@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react'
+import { useEffect, useRef } from 'react'
 
 /**
  * Fires onIdle after `minutes` of inactivity.
@@ -14,27 +14,27 @@ import { useEffect, useRef, useCallback } from 'react'
  * @param {number} minutes: idle duration before firing. 0 disables the timer.
  * @param {Function} onIdle: called once when the timeout fires.
  * @param {boolean} enabled: master switch (false = no listeners, no timer).
- * @returns {Function} resetTimer: manually reset the idle clock (e.g. after PIN entry).
  */
 export function useIdleTimeout(minutes, onIdle, enabled = true) {
-  const timerRef = useRef(null)
-  const debounceRef = useRef(null)
-
-  const resetTimer = useCallback(() => {
-    if (timerRef.current) clearTimeout(timerRef.current)
-    if (enabled && minutes > 0) {
-      timerRef.current = setTimeout(onIdle, minutes * 60 * 1000)
-    }
-  }, [minutes, onIdle, enabled])
+  // Held in a ref so a new callback on every render does not restart the clock.
+  const onIdleRef = useRef(onIdle)
+  useEffect(() => { onIdleRef.current = onIdle })
 
   useEffect(() => {
     if (!enabled || minutes <= 0) return
+    let idleTimer = null
+    let debounceTimer = null
+
+    function resetTimer() {
+      clearTimeout(idleTimer)
+      idleTimer = setTimeout(() => onIdleRef.current(), minutes * 60 * 1000)
+    }
 
     // Debounced activity handler, fires resetTimer at most once per second.
     // Prevents cascading resets from rapid pointer or keyboard events.
     function handleActivity() {
-      if (debounceRef.current) return
-      debounceRef.current = setTimeout(() => { debounceRef.current = null }, 1000)
+      if (debounceTimer) return
+      debounceTimer = setTimeout(() => { debounceTimer = null }, 1000)
       resetTimer()
     }
 
@@ -48,12 +48,10 @@ export function useIdleTimeout(minutes, onIdle, enabled = true) {
     resetTimer()
 
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current)
-      if (debounceRef.current) clearTimeout(debounceRef.current)
+      clearTimeout(idleTimer)
+      clearTimeout(debounceTimer)
       window.removeEventListener('pointerdown', handleActivity)
       window.removeEventListener('keydown', handleActivity)
     }
-  }, [minutes, enabled, resetTimer])
-
-  return resetTimer
+  }, [minutes, enabled])
 }

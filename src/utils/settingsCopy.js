@@ -11,6 +11,8 @@ export const GENERATION_HOST_HINT = 'These models run on another computer.'
 
 export const PREFERENCES_COPY = {
   loadError: "Couldn't load this setting.",
+  saveError: "Couldn't save this setting. Try again.",
+  surveyError: "Couldn't open the survey. Try again.",
 }
 
 export const MODEL_LIST_COPY = {

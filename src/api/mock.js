@@ -13,20 +13,12 @@
  * restarting overnight, and the only signal was a console.warn.
  *
  * The mocks that remain are for surfaces where a wrong answer is visibly
- * wrong and carries no claim about the user's own data: an empty sidebar, a
- * model list, an update check, a splash probe. Chat content is different in
- * kind, because the user cannot tell a fabricated reply from a real one.
+ * wrong and carries no claim about the user's own data: the sidebar lists.
+ * Chat content is different in kind, because the user cannot tell a
+ * fabricated reply from a real one.
  *
  * See ADR 0003 before adding anything here that speaks as Ember.
  */
-
-/**
- * Check if the API is reachable. In mock mode, always resolves after a delay.
- */
-export async function mockCheckConnection() {
-  await sleep(1500)
-  return { ok: true, model: 'qwen2.5:14b' }
-}
 
 /**
  * Get project list.
@@ -57,9 +49,4 @@ export async function mockGetConversations() {
     { id: '8', title: 'Q2 planning notes', updatedAt: '2026-03-20T10:00:00Z', projectId: 'work' },
     { id: '9', title: 'Morning routine check-in', updatedAt: '2026-03-22T08:00:00Z', projectId: 'personal' },
   ]
-}
-
-/** Promise-based delay. */
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
 }

@@ -16,7 +16,7 @@
 // alone. Making the preference functional is separate backend work.
 
 const { test, expect } = require('@playwright/test')
-const { mockBootstrap } = require('./helpers/mock-bootstrap.cjs')
+const { mockBootstrap, mockPreferenceSaves } = require('./helpers/mock-bootstrap.cjs')
 
 // The vision dropdown is populated by filtering the /model `available` list
 // for names containing "vision" or "llava" (Settings.jsx). A select whose
@@ -88,6 +88,7 @@ test.describe('Vision Settings Persistence', () => {
       preferences: { vision_enabled: true, vision_model: 'llava:13b' },
       model: MODELS_WITH_VISION,
     })
+    await mockPreferenceSaves(page)
     const patchBodies = capturePatches(page)
     await openFeaturesTab(page)
 
@@ -115,6 +116,7 @@ test.describe('Vision Settings Persistence', () => {
       preferences: { vision_enabled: true, vision_model: 'llama3.2-vision:11b' },
       model: MODELS_WITH_VISION,
     })
+    await mockPreferenceSaves(page)
     const patchBodies = capturePatches(page)
     await openFeaturesTab(page)
 
@@ -139,6 +141,7 @@ test.describe('Vision Settings Persistence', () => {
       preferences: { vision_enabled: true, vision_model: 'llama3.2-vision:11b' },
       model: MODELS_WITH_VISION,
     })
+    await mockPreferenceSaves(page)
     await openFeaturesTab(page)
     await expect(visionToggle(page)).toBeEnabled()
 

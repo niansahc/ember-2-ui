@@ -9,16 +9,18 @@ import { getPreferencesStrict, updatePreferences } from '../api/ember.js'
  * Completion stored in vault preferences (first_run_tour_complete: true).
  */
 /**
- * @param {boolean} isReady: true when the main app is mounted and the
- *   sidebar DOM elements exist for Shepherd to attach to. Typically:
- *   `startCheck === 'ready' && !isLocked && !showPinSetup`.
+ * @param {boolean} isReady: true when the main app is mounted, nothing covers
+ *   it, and the sidebar DOM elements exist for Shepherd to attach to. Turning
+ *   false mid-tour closes it without counting it as seen.
  */
 export function useTour(isReady) {
   // Stored in a ref so the cleanup function can cancel an in-progress tour
   const tourRef = useRef(null)
+  // Saves a preferences request each time isReady turns true again.
+  const seenRef = useRef(false)
 
   useEffect(() => {
-    if (!isReady) return
+    if (!isReady || seenRef.current) return
 
     // Cancellation flag prevents a stale async operation from starting
     // the tour after the component unmounts mid-fetch.
@@ -29,7 +31,10 @@ export function useTour(isReady) {
         // Strict: a failed load must not read as "tour not seen". The catch
         // below skips the tour.
         const prefs = await getPreferencesStrict()
-        if (prefs.first_run_tour_complete) return
+        if (prefs.first_run_tour_complete) {
+          seenRef.current = true
+          return
+        }
         if (cancelled) return
 
         // 1s delay: sidebar DOM elements need to exist for Shepherd's
@@ -112,6 +117,9 @@ export function useTour(isReady) {
         })
 
         function markComplete() {
+          // Our own cleanup also cancels the tour; that is not a skip.
+          if (cancelled) return
+          seenRef.current = true
           updatePreferences({ first_run_tour_complete: true }).catch(() => {})
         }
 

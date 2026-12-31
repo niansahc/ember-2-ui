@@ -241,6 +241,29 @@ async function mockConversationTurns(page, respond) {
   })
 }
 
+/** Accept every PATCH /v1/preferences, which otherwise gets the catch-all 404. */
+async function mockPreferenceSaves(page) {
+  await page.route('**/v1/preferences', async (route, request) => {
+    if (request.method() !== 'PATCH') return route.fallback()
+    await route.fulfill({ json: request.postDataJSON() })
+  })
+}
+
+/** Developer mode with synthetic vaults A (active) and B. `onSwap` runs before the swap is answered. */
+async function mockVaults(page, onSwap) {
+  const vaults = [
+    { label: 'A', path: 'C:\\synthetic_a' },
+    { label: 'B', path: 'C:\\synthetic_b' },
+  ]
+  await page.route('**/v1/developer/status', (route) => route.fulfill({
+    json: { dev_mode: true, active_vault: vaults[0], available_vaults: vaults },
+  }))
+  await page.route('**/v1/developer/vault/swap', (route) => {
+    onSwap()
+    return route.fulfill({ json: { active_vault: vaults[1].path, label: 'B' } })
+  })
+}
+
 /** A promise plus its resolver, for holding a mocked route open. */
 function gate() {
   let release
@@ -248,4 +271,4 @@ function gate() {
   return { promise, release }
 }
 
-module.exports = { mockBootstrap, mockConversationTurns, gate }
+module.exports = { mockBootstrap, mockConversationTurns, mockPreferenceSaves, mockVaults, gate }
