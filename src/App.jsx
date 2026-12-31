@@ -44,7 +44,6 @@ const PREFS_UNKNOWN = {
 }
 
 const lockPrefsFrom = (prefs) => ({
-  lock_on_launch: prefs.lock_on_launch || false,
   idle_timeout: prefs.idle_timeout || 15,
   idle_lock_enabled: prefs.idle_lock_enabled || false,
 })
@@ -96,7 +95,7 @@ export default function App() {
   const [userName, setUserName] = useState(null)
   const [hasOnboarded, setHasOnboarded] = useState(false)
   const [pinIsSet, setPinIsSet] = useState(false)
-  const [lockPrefs, setLockPrefs] = useState({ lock_on_launch: false, idle_timeout: 15 })
+  const [lockPrefs, setLockPrefs] = useState({ idle_timeout: 15 })
   const [devMode, setDevMode] = useState(false)
   const [devVaultLabel, setDevVaultLabel] = useState(null)
   // Bumped on every vault swap; used as Sidebar's key so it remounts and
