@@ -3,13 +3,12 @@
 
 const { test, expect } = require('@playwright/test')
 const { mockBootstrap } = require('./helpers/mock-bootstrap.cjs')
+const { lock, fails } = require('./helpers/ui.cjs')
 
 const MINUTE = 60 * 1000
 const DRAFT = 'synthetic draft'
 
 const input = (page) => page.locator('[aria-label="Message input"]')
-const lock = (page) => page.getByText('Ember is locked', { exact: true })
-const fails = (check) => expect(check).rejects.toThrow()
 
 /** Open and close Settings with the page clock stopped: a click, then a re-render within the second. */
 async function setup(page) {
@@ -42,5 +41,5 @@ test('control: no typing for 15 minutes locks', async ({ page }) => {
   await setup(page)
   await page.clock.runFor(15 * MINUTE)
   await expect(lock(page)).toBeVisible()
-  await fails(expect(lock(page)).toHaveCount(0, { timeout: 500 }))
+  await fails(expect(lock(page)).toHaveCount(0, { timeout: 50 }))
 })

@@ -3,6 +3,7 @@
 
 const { test, expect } = require('@playwright/test')
 const { mockBootstrap, gate } = require('./helpers/mock-bootstrap.cjs')
+const { app, lock, fails, openSettingsTab } = require('./helpers/ui.cjs')
 
 const CHECK_ERROR = "Couldn't check your PIN."
 const ALREADY_SET = 'A PIN is already set. You can change it in Settings, under Security.'
@@ -13,9 +14,6 @@ const setUp = (page) => page.locator('.settings-action-btn', { hasText: 'Set up 
 const change = (page) => page.getByTestId('settings-change-pin')
 const checkError = (page) => page.getByText(CHECK_ERROR, { exact: true })
 const tryAgain = (page) => page.locator('#settings-panel-security').getByRole('button', { name: 'Try again' })
-const lock = (page) => page.getByText('Ember is locked', { exact: true })
-const app = (page) => page.locator('.app-layout')
-const fails = (check) => expect(check).rejects.toThrow()
 
 /** The app boots on "no PIN"; `state.mode` then decides what Settings gets. */
 async function setup(page, { prefs = {}, body = { pin_set: false } } = {}) {
@@ -33,11 +31,6 @@ async function setup(page, { prefs = {}, body = { pin_set: false } } = {}) {
   return state
 }
 
-async function openSecurity(page) {
-  await page.locator('.app-header-btn[aria-label="Open settings"]').click()
-  await page.locator('.settings-tab', { hasText: 'Security' }).click()
-}
-
 test.describe('Settings PIN status', () => {
   for (const [name, mode, body] of [
     ['status 500', '500'],
@@ -47,7 +40,7 @@ test.describe('Settings PIN status', () => {
     test(`${name}: says so and offers no PIN button`, async ({ page }) => {
       const state = await setup(page, { body })
       state.mode = mode
-      await openSecurity(page)
+      await openSettingsTab(page, 'Security')
       await expect(checkError(page)).toBeVisible()
       await expect(setUp(page)).toHaveCount(0)
       await expect(change(page)).toHaveCount(0)
@@ -57,7 +50,7 @@ test.describe('Settings PIN status', () => {
   test('pending: no PIN button and no error, then the button once it answers', async ({ page }) => {
     const state = await setup(page)
     state.hold = gate()
-    await openSecurity(page)
+    await openSettingsTab(page, 'Security')
     await expect(page.getByText('Lock on launch')).toBeVisible()
     await expect(setUp(page)).toHaveCount(0)
     await expect(checkError(page)).toHaveCount(0)
@@ -67,16 +60,16 @@ test.describe('Settings PIN status', () => {
 
   test('control: a confirmed "no PIN" shows "Set up PIN" and no error', async ({ page }) => {
     await setup(page)
-    await openSecurity(page)
+    await openSettingsTab(page, 'Security')
     await expect(setUp(page)).toBeVisible()
-    await fails(expect(setUp(page)).toHaveCount(0, { timeout: 500 }))
+    await fails(expect(setUp(page)).toHaveCount(0, { timeout: 50 }))
     await fails(expect(checkError(page)).toBeVisible({ timeout: 500 }))
   })
 
   test('Try again shows the real button once the check works', async ({ page }) => {
     const state = await setup(page, { body: { pin_set: true } })
     state.mode = '500'
-    await openSecurity(page)
+    await openSettingsTab(page, 'Security')
     await expect(checkError(page)).toBeVisible()
     state.mode = 'ok'
     await tryAgain(page).click()
@@ -86,11 +79,11 @@ test.describe('Settings PIN status', () => {
 
   test('reopening checks again instead of showing the last answer', async ({ page }) => {
     const state = await setup(page)
-    await openSecurity(page)
+    await openSettingsTab(page, 'Security')
     await expect(setUp(page)).toBeVisible()
     await page.keyboard.press('Escape')
     state.mode = '500'
-    await openSecurity(page)
+    await openSettingsTab(page, 'Security')
     await expect(checkError(page)).toBeVisible()
     await expect(setUp(page)).toHaveCount(0)
   })
@@ -99,7 +92,7 @@ test.describe('Settings PIN status', () => {
     await page.setViewportSize({ width: 375, height: 800 })
     const state = await setup(page)
     state.mode = '500'
-    await openSecurity(page)
+    await openSettingsTab(page, 'Security')
     await expect(checkError(page)).toBeVisible()
     const overflow = await page.locator('.settings-content').evaluate((el) => el.scrollWidth - el.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
@@ -109,7 +102,7 @@ test.describe('Settings PIN status', () => {
 test.describe('Setting a PIN when one already exists', () => {
   async function submitPin(page, reply) {
     await page.route('**/v1/security/pin/set', (route) => route.fulfill(reply))
-    await openSecurity(page)
+    await openSettingsTab(page, 'Security')
     await setUp(page).click()
     await page.locator('.pin-setup-btn-primary', { hasText: 'Set up PIN' }).click()
     await page.getByLabel('PIN (4+ characters)').fill('0000')

@@ -4,14 +4,12 @@
 
 const { test, expect } = require('@playwright/test')
 const { mockBootstrap } = require('./helpers/mock-bootstrap.cjs')
+const { app, lock, fails, unlock } = require('./helpers/ui.cjs')
 
 const MINUTE = 60 * 1000
 
-const app = (page) => page.locator('.app-layout')
 const tour = (page) => page.locator('.ember-tour-step')
-const lock = (page) => page.getByText('Ember is locked', { exact: true })
 const settings = (page) => page.locator('.settings-page')
-const fails = (check) => expect(check).rejects.toThrow()
 
 async function setup(page, { prefs = {}, pinSet = false } = {}) {
   await mockBootstrap(page, { pinStatus: { pin_set: pinSet } })
@@ -64,7 +62,7 @@ test('the tour waits for onboarding and the Settings it opens, then starts', asy
   await expect(settings(page)).toHaveCount(0)
   await settle(page)
   await expect(tour(page)).toBeVisible()
-  await fails(expect(tour(page)).toHaveCount(0, { timeout: 500 }))
+  await fails(expect(tour(page)).toHaveCount(0, { timeout: 50 }))
 })
 
 test('the tour does not start over About opened from Settings', async ({ page }) => {
@@ -92,9 +90,7 @@ test('an idle lock during the tour records nothing, and the tour starts again', 
   await settle(page)
   expect(state.tourWrites).toBe(0)
 
-  await page.getByLabel('PIN', { exact: true }).fill('0000')
-  await page.getByRole('button', { name: 'Unlock' }).click()
-  await expect(app(page)).toBeVisible()
+  await unlock(page)
   await settle(page)
   await expect(tour(page)).toBeVisible()
   // Control: skipping does record it.

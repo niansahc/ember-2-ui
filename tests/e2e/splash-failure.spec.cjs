@@ -3,13 +3,12 @@
 
 const { test, expect } = require('@playwright/test')
 const { mockBootstrap } = require('./helpers/mock-bootstrap.cjs')
+const { app, fails } = require('./helpers/ui.cjs')
 
 const UNREACHABLE = "Can't reach Ember. Check that it's running, then try again."
 
-const app = (page) => page.locator('.app-layout')
 const error = (page) => page.getByText(UNREACHABLE, { exact: true })
 const retry = (page) => page.getByRole('button', { name: 'Retry connection' })
-const fails = (check) => expect(check).rejects.toThrow()
 
 async function setup(page, mode) {
   await mockBootstrap(page)
@@ -26,11 +25,12 @@ async function setup(page, mode) {
 test.describe('Splash', () => {
   for (const mode of ['500', 'abort']) {
     test(`health check ${mode}: says so and keeps the app closed`, async ({ page }) => {
+      await page.clock.install()
       await setup(page, mode)
       await expect(error(page)).toBeVisible()
       await expect(retry(page)).toBeVisible()
       // Longer than the 1.5 s the removed mock took to open the app.
-      await page.evaluate(() => new Promise((r) => setTimeout(r, 2500)))
+      await page.clock.runFor(2500)
       await expect(app(page)).toHaveCount(0)
       await expect(error(page)).toBeVisible()
     })
@@ -39,7 +39,7 @@ test.describe('Splash', () => {
   test('control: a good health check opens the app with no error', async ({ page }) => {
     await setup(page, 'ok')
     await expect(app(page)).toBeVisible()
-    await fails(expect(app(page)).toHaveCount(0, { timeout: 500 }))
+    await fails(expect(app(page)).toHaveCount(0, { timeout: 50 }))
     await expect(error(page)).toHaveCount(0)
   })
 

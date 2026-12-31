@@ -2,16 +2,9 @@
 // Settings. Mocked (ADR 0001). Synthetic fixtures only.
 
 const { test, expect } = require('@playwright/test')
-const { mockBootstrap } = require('./helpers/mock-bootstrap.cjs')
+const { mockBootstrap, mockVaults } = require('./helpers/mock-bootstrap.cjs')
+const { swapToVaultB } = require('./helpers/ui.cjs')
 
-const DEV_STATUS = {
-  dev_mode: true,
-  active_vault: { label: 'A', path: 'C:\\synthetic_a' },
-  available_vaults: [
-    { label: 'A', path: 'C:\\synthetic_a' },
-    { label: 'B', path: 'C:\\synthetic_b' },
-  ],
-}
 const record = (id, value) => ({ id, value, confirmed: false, metadata: { taxonomy_category: 'character' } })
 const VAULTS = {
   A: { style: 'casual', records: [record('rec_a', 'Synthetic value A')], bytes: 1024 },
@@ -25,11 +18,9 @@ const radio = (page, value) => page.locator(`input[value="${value}"]`)
 async function setup(page) {
   await mockBootstrap(page)
   const state = { vault: 'A', prefsFail: false }
-  await page.route('**/v1/developer/status', (route) => route.fulfill({ json: DEV_STATUS }))
-  await page.route('**/v1/developer/vault/swap', (route) => {
+  await mockVaults(page, () => {
     state.vault = 'B'
     state.onSwap?.()
-    return route.fulfill({ json: { active_vault: 'C:\\synthetic_b', label: 'B' } })
   })
   await page.route('**/v1/preferences', (route, request) => {
     if (request.method() !== 'GET') return route.fulfill({ json: {} })
@@ -59,19 +50,13 @@ async function openMemory(page) {
   if (await expand.getAttribute('aria-expanded') === 'false') await expand.click()
 }
 
-async function swap(page) {
-  await tab(page, 'Developer').click()
-  await page.getByTestId('dev-vault-option-B').click()
-  await expect(page.getByTestId('dev-vault-badge')).toHaveText('B')
-}
-
 test.describe('Settings after a vault swap', () => {
   test("shows the new vault's records and storage, not the old ones", async ({ page }) => {
     await setup(page)
     await openMemory(page)
     await expect(text(page, 'Synthetic value A')).toBeVisible()
     await expect(text(page, '1.0 KB')).toBeVisible()
-    await swap(page)
+    await swapToVaultB(page)
     await openMemory(page)
     await expect(text(page, 'Synthetic value B')).toBeVisible()
     await expect(text(page, 'Synthetic value A')).toHaveCount(0)
@@ -99,7 +84,7 @@ test.describe('Settings after a vault swap', () => {
     await tab(page, 'Developer').click()
     await openMemory(page)
     await expect(box).toHaveValue('synthetic draft')
-    await swap(page)
+    await swapToVaultB(page)
     await openMemory(page)
     await expect(text(page, 'Synthetic value B')).toBeVisible()
     await expect(box).toHaveCount(0)
@@ -108,7 +93,7 @@ test.describe('Settings after a vault swap', () => {
   test("the preference rows show the new vault's values", async ({ page }) => {
     await setup(page)
     await expect(radio(page, 'casual')).toBeChecked()
-    await swap(page)
+    await swapToVaultB(page)
     await tab(page, 'General').click()
     await expect(radio(page, 'thoughtful')).toBeChecked()
     await expect(radio(page, 'casual')).not.toBeChecked()
@@ -118,7 +103,7 @@ test.describe('Settings after a vault swap', () => {
     const state = await setup(page)
     await expect(radio(page, 'casual')).toBeChecked()
     state.onSwap = () => { state.prefsFail = true }
-    await swap(page)
+    await swapToVaultB(page)
     await tab(page, 'General').click()
     await expect(text(page, "Couldn't load this setting.")).toBeVisible()
     await expect(radio(page, 'casual')).not.toBeChecked()

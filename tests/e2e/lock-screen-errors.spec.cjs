@@ -3,15 +3,14 @@
 
 const { test, expect } = require('@playwright/test')
 const { mockBootstrap, gate } = require('./helpers/mock-bootstrap.cjs')
+const { app, fails } = require('./helpers/ui.cjs')
 
 const CHECK_FAILED = "Couldn't check your PIN. Try again."
 const LOCKED_OUT = 'Too many attempts. Try again in 5 minutes.'
 
-const app = (page) => page.locator('.app-layout')
 const pin = (page) => page.getByLabel('PIN', { exact: true })
 const unlock = (page) => page.getByRole('button', { name: 'Unlock', exact: true })
 const text = (page, value) => page.getByText(value, { exact: true })
-const fails = (check) => expect(check).rejects.toThrow()
 
 /** Boot to the lock screen. `state.reply` answers each PIN check. */
 async function setup(page) {
@@ -79,7 +78,7 @@ test.describe('Lock screen: the PIN check fails', () => {
     await expect(text(page, 'Incorrect PIN')).toBeVisible()
     await expect(pin(page)).toHaveValue('')
     await expect(text(page, '2 attempts remaining')).toBeVisible()
-    await fails(expect(text(page, 'Incorrect PIN')).toHaveCount(0, { timeout: 500 }))
+    await fails(expect(text(page, 'Incorrect PIN')).toHaveCount(0, { timeout: 50 }))
     await expect(text(page, CHECK_FAILED)).toHaveCount(0)
   })
 

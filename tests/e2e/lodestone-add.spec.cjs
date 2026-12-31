@@ -3,6 +3,7 @@
 
 const { test, expect } = require('@playwright/test')
 const { mockBootstrap } = require('./helpers/mock-bootstrap.cjs')
+const { openSettingsTab } = require('./helpers/ui.cjs')
 
 const VALUE = 'Synthetic added value'
 
@@ -16,8 +17,7 @@ async function addValue(page, reply) {
   })
   await page.goto('/')
   await page.waitForSelector('.app-layout', { timeout: 15000 })
-  await page.locator('.app-header-btn[aria-label="Open settings"]').click()
-  await page.locator('.settings-tab', { hasText: 'Memory' }).click()
+  await openSettingsTab(page, 'Memory')
   await page.getByRole('button', { name: 'View Lodestone Values' }).click()
   await page.getByRole('button', { name: '+ Add value' }).first().click()
   await page.getByPlaceholder('Write a value statement...').fill(VALUE)

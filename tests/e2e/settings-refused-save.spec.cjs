@@ -3,6 +3,7 @@
 
 const { test, expect } = require('@playwright/test')
 const { mockBootstrap, gate } = require('./helpers/mock-bootstrap.cjs')
+const { fails, openSettingsTab } = require('./helpers/ui.cjs')
 
 const SAVE_ERROR = "Couldn't save this setting. Try again."
 const SURVEY_ERROR = "Couldn't open the survey. Try again."
@@ -20,7 +21,6 @@ const PREFS = {
 }
 
 const errors = (page) => page.getByText(SAVE_ERROR, { exact: true })
-const fails = (check) => expect(check).rejects.toThrow()
 
 // The native input is sr-only with no size, so a normal click misses it.
 const flip = (name, key, before) => ({
@@ -77,17 +77,12 @@ async function setup(page) {
   return state
 }
 
-async function openTab(page, name) {
-  await page.locator('.app-header-btn[aria-label="Open settings"]').click()
-  await page.locator('.settings-tab', { hasText: name }).click()
-}
-
 test.describe('Refused preference saves', () => {
   for (const { tab, key, control, change, shows, sent } of CONTROLS) {
     test(`${key}: a refused save goes back and says so`, async ({ page }) => {
       const state = await setup(page)
       state.reply = () => 503
-      await openTab(page, tab)
+      await openSettingsTab(page, tab)
       await expect(control(page)).toBeEnabled()
       await change(control(page))
       await expect(errors(page)).toHaveCount(1)
@@ -97,7 +92,7 @@ test.describe('Refused preference saves', () => {
 
     test(`control: ${key}: a good save keeps the new value with no error`, async ({ page }) => {
       const state = await setup(page)
-      await openTab(page, tab)
+      await openSettingsTab(page, tab)
       await expect(control(page)).toBeEnabled()
       await change(control(page))
       await expect.poll(() => state.patches).toEqual([{ [key]: sent }])
@@ -109,7 +104,7 @@ test.describe('Refused preference saves', () => {
   test('a network failure goes back too, and a good retry clears the message', async ({ page }) => {
     const state = await setup(page)
     state.reply = () => 'abort'
-    await openTab(page, 'Security')
+    await openSettingsTab(page, 'Security')
     const { control, change, shows } = CONTROLS[1]
     await expect(control(page)).toBeEnabled()
     await change(control(page))
@@ -129,7 +124,7 @@ test.describe('Refused preference saves', () => {
       await held.promise
       return 503
     }
-    await openTab(page, 'Security')
+    await openSettingsTab(page, 'Security')
     const timeout = page.getByLabel('Idle timeout minutes')
     await timeout.selectOption('5')
     await timeout.selectOption('60')
@@ -145,7 +140,7 @@ test.describe('Refused preference saves', () => {
     await page.setViewportSize({ width: 375, height: 800 })
     const state = await setup(page)
     state.reply = () => 503
-    await openTab(page, 'Features')
+    await openSettingsTab(page, 'Features')
     for (const { control, change } of CONTROLS.filter((c) => c.tab === 'Features' && c.key !== 'vision_model')) {
       await expect(control(page)).toBeEnabled()
       await change(control(page))
@@ -170,7 +165,7 @@ test.describe('Edit Onboarding Survey', () => {
     const state = await setup(page)
     const loads = await countLoads(page)
     state.reply = () => 503
-    await openTab(page, 'Memory')
+    await openSettingsTab(page, 'Memory')
     await survey(page).click()
     await expect(surveyError(page)).toBeVisible()
     await page.evaluate(() => new Promise((r) => setTimeout(r, 300)))
@@ -181,7 +176,7 @@ test.describe('Edit Onboarding Survey', () => {
   test('control: a good save reloads the page', async ({ page }) => {
     await setup(page)
     const loads = await countLoads(page)
-    await openTab(page, 'Memory')
+    await openSettingsTab(page, 'Memory')
     await survey(page).click()
     await expect.poll(() => loads.length).toBe(1)
     await expect(surveyError(page)).toHaveCount(0)
